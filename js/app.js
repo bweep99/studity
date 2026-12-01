@@ -309,7 +309,7 @@ const views = {
       return `<div class="card row"><button class="icb" data-act="editsubj" data-s="${esc(s)}" aria-label="Change icon">${icon(s)}</button><div class="tx" style="cursor:default"><div><b>${esc(s)}</b><div class="sub">${[a && `${a} session${a > 1 ? 's' : ''}`, b && `${b} note${b > 1 ? 's' : ''}`, c && `${c} exam${c > 1 ? 's' : ''}`].filter(Boolean).join(' · ') || 'Nothing yet'}</div></div></div><button class="round" data-act="delsubj" data-s="${esc(s)}" aria-label="Delete subject">${ic('x')}</button></div>`; }).join('')}
     <button class="btn dark blk" style="margin-top:4px" data-act="newsubj">+ New subject</button>
     <h2>Settings</h2><div class="card" data-act="settings" style="cursor:pointer;font-size:11px">Focus ${S.set.focus} · Break ${S.set.brk} · Goal ${S.set.goal} min · Week starts Monday</div>
-    <button class="btn dark blk" style="margin-top:8px" data-act="aiset">${ic('sparkles')} AI settings (Gemini)</button>
+    <button class="btn dark blk" style="margin-top:8px" data-act="aiset">${ic('sparkles')} Use my own AI key</button>
     <div class="btns"><button class="btn dark" data-act="export">Export data</button><button class="btn pink" data-act="resetask">Reset</button></div></div></div>`;
   },
   session() {
@@ -405,8 +405,6 @@ const A = {
   pen: d => { U.pen.t = d.t; mark('pen', 't', d.t); },
   inkc: d => { U.pen.c = d.c; mark('inkc', 'c', d.c); },
   inkundo: () => { const u = U.ink.pop(); if (!u) return; const cv = $('#ink'), c = cv.getContext('2d'), im = new Image(); im.onload = () => { c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.clearRect(0, 0, cv.width, cv.height); c.drawImage(im, 0, 0); curN().ink = cv.toDataURL(); save(); }; im.src = u; },
-  inkclear: () => { const cv = $('#ink'); U.ink.push(cv.toDataURL()); cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); curN().ink = ''; save(); toast('Drawing cleared · tap ↶ to undo'); },
-  pagestyle: () => { const n = curN(); sheet(`<h3>Page style</h3><label>Background</label><div class="chips">${Object.keys(PAT).map(k => `<button type="button" class="chip ${(n.pat || 'blank') === k ? 'on' : ''}" data-act="setpat" data-p="${k}">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</div><label>Paper colour</label><div class="tools sw">${Object.entries(PAPER).map(([k, v]) => `<button type="button" class="swb ${(n.paper || 'theme') === k ? 'on' : ''}" data-act="setpaper" data-p="${k}" style="background:${k === 'theme' ? 'linear-gradient(135deg,#591f54 50%,#D9EFBD 50%)' : v[0]}" aria-label="${k}"></button>`).join('')}</div><button type="button" class="btn blk" style="margin-top:12px" data-act="close">Done</button>`); },
   setpat: d => { curN().pat = d.p; save(); applyPage(); mark('setpat', 'p', d.p); },
   setpaper: d => { curN().paper = d.p; save(); applyPage(); mark('setpaper', 'p', d.p); },
   fromnote: () => { const cur = S.notes.find(x => x.id === U.note), o = S.notes.filter(x => x.id !== U.note).sort((a, b) => (b.subj === cur.subj) - (a.subj === cur.subj) || a.subj.localeCompare(b.subj) || (a.ch || '').localeCompare(b.ch || '', undefined, {numeric:true}));
@@ -820,7 +818,6 @@ Object.assign(A, {
 document.addEventListener('selectionchange', () => { const e = ed(), s = getSelection(); if (e && s.rangeCount && e.contains(s.anchorNode)) { const t = s.toString().trim(); if (t) U.selTxt = t; } });
 
 /* ---- quiz + flashcards ---- */
-const quizPanel = () => '<div class="card ai" id="qz"></div>';
 function qzDraw() {
   const c = $('#qz'); if (!c) return; const n = curN(), q = U.qz;
   if (!q) { c.innerHTML = `<b>${ic('brain')} Quiz & flashcards</b><p class="muted" style="margin:6px 0">AI writes questions from this note${U.selTxt ? ' or the text you highlighted' : ''}.</p>${U.selTxt ? `<label class="pk"><input type="radio" name="qsrc" value="sel" checked><span>Highlighted text (${U.selTxt.length} chars)</span></label><label class="pk"><input type="radio" name="qsrc" value="all"><span>Whole note</span></label>` : ''}<label>Questions</label><select id="qn">${[5, 8, 10].map(x => `<option>${x}</option>`).join('')}</select><button type="button" class="btn blk" style="margin-top:12px" data-act="qgen">Generate</button>${n.quiz ? '<button type="button" class="btn dark blk" style="margin-top:8px" data-act="qload">Open last quiz</button>' : ''}<div id="qerr"></div>`; return; }
@@ -943,7 +940,7 @@ async function briefLoad(force) {
   const d = rvData(), key = `${d.m}:${d.a}`; S.briefs ||= {}; let el = $('#bf'); if (!el) return;
   const c = S.briefs[key]; if (c && !force) return bfDraw(c.d, c.ts);
   if (force) { await bfOut(el); if (!(el = $('#bf'))) return; }
-  const lb = localBrief(d); if (!AI.key) return bfDraw(lb, 0, false, force); bfDraw(lb, 0, true);
+  const lb = localBrief(d); bfDraw(lb, 0, true);
   try {
     const r = await gem(`You are a friendly study coach. Review this student's ${d.m} (${d.a} to ${d.b}). Data: ${JSON.stringify({sessionsPlanned:d.tot, sessionsDone:d.dn, missed:d.miss, focusMinutes:d.fm, dailyGoalsMet:d.met, notesWritten:d.notes, streakDays:d.streak, bySubject:d.sub, upcomingExams:d.exams.slice(0, 4).map(e => ({name:e.name, subject:e.subj, inDays:Math.round((P(e.date) - P(today)) / 864e5)}))})}. Return JSON {"headline":max 5 words,"summary":2 warm sentences,"wins":[up to 3 short strings],"watch":[up to 3 short strings],"recs":[up to 3 {"title":string,"why":one sentence,"action":"focus"|"session"|"note"|"none"}]}.`);
     r.recs = (r.recs || []).slice(0, 3); S.briefs[key] = {d:r, ts:Date.now()}; save(); if (U.view === 'review' && key === `${U.rv.m}:${rvData().a}`) bfDraw(r, Date.now(), false, true);
@@ -955,7 +952,7 @@ function bfDraw(b, ts, busy, anim) {
   const li = (a, i) => a.length ? a.map(x => `<div class="nli">${ic(i)}<span>${esc(x)}</span></div>`).join('') : '<p class="nmu">Nothing here yet.</p>';
   const lvl = sc >= 80 ? 'Locked in' : sc >= 55 ? 'On track' : sc >= 25 ? 'Warming up' : 'Fresh start';
   el.classList.remove('bf-out', 'bf-in'); el.style.transition = 'opacity .25s'; el.style.opacity = busy ? '.55' : '';
-  el.innerHTML = `<section class="nbc hero"><div class="nbrow"><span class="nbtag">${ic('sparkles')} ${b.local ? 'Smart summary' : 'AI brief'}</span><small>${busy ? 'Asking AI…' : ts ? new Date(ts).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'}) : ''}</small><button type="button" class="ib" data-act="bfrefresh" aria-label="Refresh">${ic('refresh')}</button></div><h2>${esc(b.headline)}</h2><p>${esc(b.summary)}</p><hr><small>Focus time this ${nm}</small><b>${fm(d.fm)} · goal met ${d.met}×</b>${ex ? `<small>Don't miss your exam</small><b>${esc(ex.name)} ${exd ? 'in ' + exd + ' day' + (exd > 1 ? 's' : '') : 'is today'}</b>` : ''}${b.local && !AI.key ? '<button type="button" class="pill" data-act="aiset">Add an AI key for AI insights</button>' : ''}</section>
+  el.innerHTML = `<section class="nbc hero"><div class="nbrow"><span class="nbtag">${ic('sparkles')} ${b.local ? 'Smart summary' : 'AI brief'}</span><small>${busy ? 'Asking AI…' : ts ? new Date(ts).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'}) : ''}</small><button type="button" class="ib" data-act="bfrefresh" aria-label="Refresh">${ic('refresh')}</button></div><h2>${esc(b.headline)}</h2><p>${esc(b.summary)}</p><hr><small>Focus time this ${nm}</small><b>${fm(d.fm)} · goal met ${d.met}×</b>${ex ? `<small>Don't miss your exam</small><b>${esc(ex.name)} ${exd ? 'in ' + exd + ' day' + (exd > 1 ? 's' : '') : 'is today'}</b>` : ''}</section>
   <p class="nbs">Here's your <a>study score</a> for this ${nm}.</p>
   <section class="nbc score"><div class="nbrow top"><div><div class="big">${sc}<small>${dl ? (dl > 0 ? '▲' : '▼') + Math.abs(dl) : '–'}</small></div><span class="nmu">Study score</span></div>${mascot}</div><h3>${lvl}</h3><p>${d.dn} of ${d.tot} sessions done, ${d.notes} new note${d.notes === 1 ? '' : 's'}${d.streak > 1 ? `, ${d.streak}-day streak` : ''}.</p>${d.ks.length > 1 ? `<div class="bars ${d.ks.length > 8 ? 'thin' : ''}">${d.ks.map((k, i) => `<i title="${short(k)}: ${d.foc[i]}/${d.goals[i]} min" class="${d.foc[i] >= d.goals[i] ? 'met' : ''} ${k > today ? 'fut' : ''}" style="--h:${Math.max(4, Math.min(100, d.foc[i] / d.goals[i] * 100))}%"></i>`).join('')}</div>` : ''}</section>
   <p class="nbs">Here's what <a>stood out</a>.</p>
@@ -1005,7 +1002,9 @@ const parseJ = t => {
   throw bad('AI returned an unreadable answer', 1);
 };
 async function gemCall(m, prompt) {
-  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {method:'POST', headers:{'Content-Type':'application/json', 'x-goog-api-key':AI.key}, body:JSON.stringify(gemBody(m, prompt))}).catch(() => { throw bad('Network error', 1); });
+  const r = await (AI.key
+    ? fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {method:'POST', headers:{'Content-Type':'application/json', 'x-goog-api-key':AI.key}, body:JSON.stringify(gemBody(m, prompt))})
+    : fetch('/api/ai', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({model:m, body:gemBody(m, prompt)})})).catch(() => { throw bad('Network error', 1); });
   const d = await r.json().catch(() => ({})); if (!r.ok) throw bad(d.error?.message || 'Request failed (' + r.status + ')', /per ?day|daily/i.test(d.error?.message || '') ? 0 : [429, 500, 502, 503, 504].includes(r.status) || /demand|overload|quota/i.test(d.error?.message || ''));
   return parseJ((d.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join(''));
 }
@@ -1016,13 +1015,13 @@ async function groqCall(prompt) {
 }
 async function gem(prompt) {
   const order = [AI.prov === 'groq' ? 'groq' : 'gemini']; order.push(order[0] === 'groq' ? 'gemini' : 'groq');
-  const has = p => p === 'groq' ? AI.gkey : AI.key, tries = order.filter(has); if (!tries.length) throw Error('nokey'); let last;
+  const has = p => p === 'groq' ? AI.gkey : true, tries = order.filter(has); if (!tries.length) throw Error('nokey'); let last;
   for (const p of tries) for (const m of p === 'groq' ? [0] : [...new Set([AI.model, ...AIM].filter(Boolean).map(resolveM))]) for (let t = 0; t < 2; t++) {
     try { return p === 'groq' ? await groqCall(prompt) : await gemCall(m, prompt); } catch (e) { last = e; if (!e.retry) break; await sleep(700 * (t + 1)); }
   }
-  throw Error(/demand|overload|quota|Network|unreadable/i.test(last.message) ? 'The AI is busy right now. Wait a few seconds and retry, or add a Groq key in AI settings as a backup.' : last.message);
+  throw Error(/demand|overload|quota|Network|unreadable/i.test(last.message) ? 'The AI is busy right now. Wait a few seconds and retry, or add your own key under Profile → Use my own AI key.' : last.message);
 }
-A.aiset = () => sheet(`<h3>AI settings</h3><p class="muted">Keys stay in this browser. If one provider is busy, Studity retries and switches to the other automatically.</p><label>Preferred provider</label><select name="p"><option value="gemini" ${AI.prov !== 'groq' ? 'selected' : ''}>Google Gemini</option><option value="groq" ${AI.prov === 'groq' ? 'selected' : ''}>Groq (free, very fast)</option></select><label>Gemini model</label><select name="m">${AIMODELS.map(([id, l]) => `<option value="${id}" ${(AI.model || AIM[0]) === id ? 'selected' : ''}>${l}</option>`).join('')}</select><label>Gemini API key</label><input type="password" name="k" value="${esc(AI.key || '')}" placeholder="AIza…"><label>Groq API key (console.groq.com)</label><input type="password" name="g" value="${esc(AI.gkey || '')}" placeholder="gsk_…"><div class="g2" style="margin-top:12px">${cancelBtn}<button class="btn">Save</button></div>`, f => { AI.key = f.get('k').trim(); AI.gkey = f.get('g').trim(); AI.prov = f.get('p'); AI.model = f.get('m') || AIM[0]; localStorage.setItem('studyfm.ai', JSON.stringify(AI)); closeSheet(); toast('AI settings saved'); });
+A.aiset = () => sheet(`<h3>Use my own AI key</h3><p class="muted">Studity's built-in AI works without a key. Only add your own if it stops working or hits its limit. Keys stay in this browser.</p><label>Preferred provider</label><select name="p"><option value="gemini" ${AI.prov !== 'groq' ? 'selected' : ''}>Google Gemini</option><option value="groq" ${AI.prov === 'groq' ? 'selected' : ''}>Groq (free, very fast)</option></select><label>Gemini model</label><select name="m">${AIMODELS.map(([id, l]) => `<option value="${id}" ${(AI.model || AIM[0]) === id ? 'selected' : ''}>${l}</option>`).join('')}</select><label>Gemini API key (blank = built-in)</label><input type="password" name="k" value="${esc(AI.key || '')}" placeholder="AIza…"><label>Groq API key (console.groq.com)</label><input type="password" name="g" value="${esc(AI.gkey || '')}" placeholder="gsk_…"><div class="g2" style="margin-top:12px">${cancelBtn}<button class="btn">Save</button></div>`, f => { AI.key = f.get('k').trim(); AI.gkey = f.get('g').trim(); AI.prov = f.get('p'); AI.model = f.get('m') || AIM[0]; localStorage.setItem('studyfm.ai', JSON.stringify(AI)); closeSheet(); toast('AI settings saved'); });
 /* favicon follows the ball */
 let favM = '';
 const favSvg = m => {
