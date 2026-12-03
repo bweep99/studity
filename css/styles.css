@@ -371,3 +371,21 @@ svg.i{width:1.15em;height:1.15em;fill:none;stroke:currentColor;stroke-width:1.8;
 #bf.bf-in>.nbc,#bf.bf-in>.nbs{animation:bfpop .5s var(--ease) both;animation-delay:calc(var(--i,0)*70ms)}
 @keyframes bfout{to{opacity:0;transform:translateY(-8px) scale(.97)}}
 @keyframes bfpop{0%{opacity:0;transform:translateY(16px) scale(.92)}60%{opacity:1;transform:translateY(-3px) scale(1.02)}100%{opacity:1;transform:none}}
+/* ===== v9: note pages, PDF page delete, fullscreen canvas ===== */
+.pgrow{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:36px}
+.pgrow small{font-size:10.5px;color:var(--muted);padding-left:10px}
+.pgbar{display:flex;align-items:center;gap:2px;margin-left:auto;padding:2px 6px;background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:99px;box-shadow:0 4px 14px #0003}
+.pgbar span{min-width:70px;text-align:center;font-size:12px;font-weight:700;white-space:nowrap}
+.pgbar .ib{width:32px;height:32px}.pgbar .ib svg.i{width:18px;height:18px}
+/* the x on each imported PDF page (drawn here so it is never saved into the note) */
+#nb .pdfpg{position:relative}
+.page:not(.drawing):not(.imgmode) #nb .pdfpg::after{content:"\00d7";position:absolute;top:8px;right:8px;width:30px;height:30px;border-radius:50%;background:#2a0726d9;color:#fff;font-size:22px;line-height:29px;text-align:center;cursor:pointer;opacity:.85;box-shadow:0 2px 8px #0005;transition:opacity .15s,background .15s}
+.page:not(.drawing):not(.imgmode) #nb .pdfpg:hover::after{opacity:1;background:var(--berry)}
+/* canvas mode = the whole window; the note's own controls float on top of it */
+.nt.cvm{padding-bottom:0}
+.nt.cvm .ntmeta,.nt.cvm #saved{display:none}
+.nt.cvm .page.pl{position:fixed;inset:0;height:auto;margin:0;border:0;border-radius:0;box-shadow:none;z-index:5}
+.nt.cvm .nthead{position:fixed;top:0;left:0;right:0;z-index:7;margin:0;padding:max(8px,env(safe-area-inset-top)) 12px 8px;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.nt.cvm .ntdock{position:fixed;left:50%;transform:translateX(-50%);bottom:max(10px,env(safe-area-inset-bottom));width:min(720px,calc(100% - 20px));margin:0;z-index:8}
+.nt.cvm .zc{top:50%;bottom:auto;right:12px;transform:translateY(-50%);flex-direction:column}
+.app:has(.nt.cvm) .toast{bottom:180px}

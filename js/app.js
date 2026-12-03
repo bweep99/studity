@@ -55,6 +55,7 @@ const sel = (arr, v) => arr.map(x => `<option ${x === v ? 'selected' : ''}>${x}<
 function toast(m, undo) { const t = $('#toast'); t.textContent = m; if (undo) { const b = document.createElement('button'); b.type = 'button'; b.className = 'tundo'; b.textContent = 'Undo'; b.onclick = () => { clearTimeout(toast.id); t.hidden = true; undo(); toast('Restored'); }; t.append(b); } t.hidden = false; t.style.animation = 'none'; void t.offsetWidth; t.style.animation = ''; clearTimeout(toast.id); toast.id = setTimeout(() => t.hidden = true, undo ? 6000 : 2200); }
 const undoer = ks => { const s = {}; ks.forEach(k => s[k] = JSON.parse(JSON.stringify(S[k]))); return () => { ks.forEach(k => S[k] = s[k]); save(); render(); }; };
 const noteEmpty = n => {
+  if (n.pgs) return false;
   const t = document.createElement('div'); t.innerHTML = n.html || '';
   if ((n.title || '').trim() || (n.body || '').trim() || t.textContent.trim() || t.querySelector('img,.pdfpg,input') || (n.imgs || []).length) return false;
   const c = $('#ink'); if (!c || !c.width) return !n.ink;
@@ -90,7 +91,7 @@ const icon = s => { let v = S.icons[s]; if (EMO_OLD.includes(v)) v = 'ic:' + EMO
 const picker = cur => `<label>Icon</label><div class="eg">${EMO.map(e => `<button type="button" class="eb ${'ic:' + e === cur ? 'on' : ''}" data-act="pick" data-e="ic:${e}">${ic(e)}</button>`).join('')}</div><label class="btn dark blk upl"><span id="ipv">${cur && cur.startsWith('data:') ? `<img class="ico" src="${cur}">` : ic('upload')}</span> Upload image &amp; crop<input type="file" id="ficon" accept="image/*" hidden></label><input type="hidden" name="ic" value="${esc(cur || '')}">`;
 const readImg = (f, max, type, cb) => { const r = new FileReader(); r.onload = () => { const im = new Image(); im.onload = () => { const k = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = im.width * k; c.height = im.height * k; c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); cb(c.toDataURL(type, .85)); }; im.src = r.result; }; r.readAsDataURL(f); };
 const htmlOf = t => esc(t || '').split('\n').map(l => `<p>${l || '<br>'}</p>`).join('');
-const blocks = n => { const d = document.createElement('div'); d.innerHTML = n.html ?? htmlOf(n.body); return [...d.childNodes].filter(x => x.nodeType === 1 || x.textContent.trim()).map(x => ({h: x.outerHTML ?? `<p>${esc(x.textContent)}</p>`, t: x.textContent.trim()})); };
+const blocks = n => { const d = document.createElement('div'); d.innerHTML = allHtml(n); return [...d.childNodes].filter(x => x.nodeType === 1 || x.textContent.trim()).map(x => ({h: x.outerHTML ?? `<p>${esc(x.textContent)}</p>`, t: x.textContent.trim()})); };
 const pbList = id => { const n = S.notes.find(x => x.id == id); const b = n ? blocks(n) : []; return b.map((x, i) => `<label class="pk"><input type="checkbox" name="b" value="${i}"><span>${esc((x.t || 'Image').slice(0, 90))}</span></label>`).join('') || '<p class="muted">This note is empty.</p>'; };
 const ed = () => $('#nb');
 function ins(h) { const e = ed(); e.focus(); const s = getSelection(); let r = U.rng; if (!r) { r = document.createRange(); r.selectNodeContents(e); r.collapse(false); } s.removeAllRanges(); s.addRange(r); document.execCommand('insertHTML', false, h); e.dispatchEvent(new Event('input', {bubbles:true})); }
@@ -106,7 +107,6 @@ async function importPdf(f) {
   ins(h + '<p><br></p>'); toast(`Imported ${d.numPages} page${d.numPages > 1 ? 's' : ''} as locked pages. Draw on them or type around them`);
   if (JSON.stringify(S).length > 4.4e6) setTimeout(() => toast('Storage is almost full. Delete old notes before importing more'), 2600);
 }
-const PDFCSS = `@page{margin:16mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font:13px/1.65 Inter,system-ui,sans-serif;color:#450C3F;margin:0}header{display:flex;justify-content:space-between;align-items:center;background:#450C3F;color:#F5FBDA;padding:12px 18px;border-radius:12px}header span{font-weight:800;font-size:16px}header em{font-style:normal;background:#B9D175;color:#450C3F;font-weight:700;font-size:11px;padding:4px 12px;border-radius:99px}h1{font-size:28px;font-weight:800;margin:22px 0 2px}.meta{color:#7d557a;font-size:11px;margin:0 0 16px}main{background:#F5FBDA;border:1px solid #b4d58a;border-radius:14px;padding:18px 20px}main h2,main h3{color:#A33E79;break-after:avoid}main p{margin:0 0 6px}img{max-width:100%;border-radius:8px;break-inside:avoid}[style*=background]{color:#450C3F}footer{margin-top:18px;color:#7d557a;font-size:10px;text-align:center}main{position:relative;overflow:hidden}.ink{position:absolute;left:0;top:0;width:100%;height:auto;border-radius:0}`;
 const statsHtml = () => { const g = goalFor(today), m = S.st.todayMin;
   return `<div class="card stats"><div class="st"><span>⏱</span><b>${Math.round(S.st.total / 60 * 10) / 10}h</b><small>Total study</small></div><div class="st"><span>${ic('zap')}</span><b>${streak()}d</b><small>Streak</small></div><button class="st" data-act="goaledit" data-d="${today}">${ring(34, 5, Math.min(1, m / g), ic('target'))}<b>${m}/${g}m</b><small>Daily goal</small></button></div>`; };
 const goalCal = () => { const d = P(U.gm), y = d.getFullYear(), mo = d.getMonth(), off = (new Date(y, mo, 1).getDay() + 6) % 7, n = new Date(y, mo + 1, 0).getDate();
@@ -117,6 +117,17 @@ const durCtl = (f, label, presets) => `<div class="dur"><label>${label}</label><
 
 U.nm = 'type'; U.pen = {t:'pen', c:'', w:3}; U.ink = [];
 const curN = () => S.notes.find(x => x.id === U.note);
+/* Note pages. n.html / n.ink / n.imgs always hold the page being edited. n.pgs (only when a note has 2+ pages)
+   keeps every page, and n.pi says which one is live. Call stash() before reading n.pgs. */
+const txOf = h => { const d = document.createElement('div'); d.innerHTML = h || ''; return d.innerText; };
+const pgCount = n => n.pgs?.length || 1;
+const stash = n => { if (n.pgs) { const html = n.html ?? htmlOf(n.body); n.pgs[n.pi] = {html, ink:n.ink || '', imgs:n.imgs || [], tx:txOf(html)}; } };
+const loadPg = (n, i) => { const p = n.pgs[i]; n.pi = i; n.html = p.html; n.ink = p.ink || undefined; n.imgs = p.imgs?.length ? p.imgs : undefined; };
+const pagesOf = n => { stash(n); return n.pgs || [{html:n.html ?? htmlOf(n.body), ink:n.ink || '', imgs:n.imgs || []}]; };
+const bodyOf = (n, cur) => n.pgs ? n.pgs.map((p, i) => i === n.pi ? cur : p.tx || '').join('\n\n') : cur;
+const allHtml = n => n.pgs ? pagesOf(n).map(p => p.html).join('') : (n.html ?? htmlOf(n.body));
+function gotoPg(n, i, noStash) { if (!noStash) stash(n); loadPg(n, i); n.ts = Date.now(); U.ink = []; U.ih = null; U.si = null; U.rng = null; save(); render(); window.scrollTo(0, 0); }
+const pgBar = n => { const c = pgCount(n), i = n.pi || 0; return `<div class="pgbar">${ib('pgprev', 'chevL', 'Previous page', '', i ? '' : 'disabled')}<span>Page ${i + 1} / ${c}</span>${ib('pgnext', 'chevR', 'Next page', '', i < c - 1 ? '' : 'disabled')}<i class="sep"></i>${ib('pgadd', 'plus', 'Add page after this one')}${ib('pgdel', 'trash', 'Delete this page', '', c < 2 ? 'disabled' : '')}</div>`; };
 const mark = (act, key, val) => document.querySelectorAll(`[data-act=${act}]`).forEach(b => b.classList.toggle('on', b.dataset[key] === val));
 const PAPER = {theme:['var(--card)', 'var(--text)'], white:['#ffffff', '#2a0726'], cream:['#fff6dc', '#3b2a10'], mint:['#e6f4df', '#1f3a1d'], sky:['#e2effb', '#14304d'], rose:['#fde4ef', '#5a1238'], night:['#1d1b26', '#eceaf5']};
 const PAT = {blank:['none', 'auto'], lines:['linear-gradient(transparent 27px,var(--pl) 28px)', '100% 28px'], grid:['linear-gradient(var(--pl) 1px,transparent 1px),linear-gradient(90deg,var(--pl) 1px,transparent 1px)', '24px 24px'], dots:['radial-gradient(var(--pl) 1.3px,transparent 1.6px)', '24px 24px']};
@@ -444,7 +455,7 @@ document.addEventListener('input', e => {
   const t = e.target;
   if (t.dataset.pw) U.pen.w = +t.value;
   if (t.id === 'q') { U.q = t.value; $('#nl').innerHTML = noteList(); }
-  if (t.id === 'nb' || t.dataset.n) { const n = S.notes.find(x => x.id === U.note); if (t.id === 'nb') { n.html = t.innerHTML; n.body = t.innerText; } else n[t.dataset.n] = t.value; n.ts = Date.now(); saveSoon(); $('#saved').textContent = 'Saved ' + new Date().toLocaleTimeString([], {hour:'numeric', minute:'2-digit'}); }
+  if (t.id === 'nb' || t.dataset.n) { const n = S.notes.find(x => x.id === U.note); if (t.id === 'nb') { n.html = t.innerHTML; n.body = bodyOf(n, t.innerText); } else n[t.dataset.n] = t.value; n.ts = Date.now(); saveSoon(); $('#saved').textContent = 'Saved ' + new Date().toLocaleTimeString([], {hour:'numeric', minute:'2-digit'}); }
 });
 document.addEventListener('change', e => {
   const t = e.target, fl = t.files && t.files[0];
@@ -470,7 +481,7 @@ document.addEventListener('paste', e => { if (e.target.id !== 'nb') return; cons
   if (f) { e.preventDefault(); readImg(f, 900, 'image/jpeg', u => ins(`<img src="${u}">`)); } else if (h) { e.preventDefault(); ins(clean(h)); } });
 document.addEventListener('dragover', e => { if (e.target.closest('.page')) e.preventDefault(); });
 document.addEventListener('drop', e => { if (!e.target.closest('.page') || !e.dataTransfer.files.length) return; e.preventDefault(); [...e.dataTransfer.files].forEach(f => f.type.startsWith('image/') ? readImg(f, 900, 'image/jpeg', u => ins(`<img src="${u}">`)) : importFile(f)); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
+document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!$('#modal').hidden) return closeSheet(); if (U.view === 'note' && curN()?.pageless && !e.target.matches?.('input,textarea,select')) A.pageless(); });
 document.addEventListener('keydown', e => {
   const t = e.target; if (e.key !== 'Enter' || e.isComposing || !t.matches?.('input, select') || /^(checkbox|radio|file|button|submit|range|color)$/.test(t.type) || t.form) return;
   e.preventDefault(); t.blur();
@@ -581,29 +592,35 @@ async function bundle(mode = 'full') {
     if (t === 'n') {
       const n = S.notes.find(x => x.id === id);
       if (!n) continue;
-      let h = n.html || '';
-      if (h) {
-        const d = document.createElement('div'); d.innerHTML = h;
-        if (mode === 'lite') d.querySelectorAll('img,.pdfpg').forEach(el => el.remove());
-        else if (mode === 'qr') {
-          for (const im of d.querySelectorAll('img')) im.src = await shrinkImg(im.src, 300, 0.5);
-        }
-        h = d.innerHTML;
-      }
       const q = {t:n.title, s:n.subj, c:n.ch || ''};
-      if (h) q.h = h; else if (n.body) q.b = n.body;
+      const pgs = pagesOf(n).slice(); if (pgs.length === 1 && n.html == null) pgs[0] = {...pgs[0], html:''};
+      const pb = async p => {
+        const r = {}; let h = p.html || '';
+        if (h) {
+          const d = document.createElement('div'); d.innerHTML = h;
+          if (mode === 'lite') d.querySelectorAll('img,.pdfpg').forEach(el => el.remove());
+          else if (mode === 'qr') {
+            for (const im of d.querySelectorAll('img')) im.src = await shrinkImg(im.src, 300, 0.5);
+          }
+          h = d.innerHTML;
+        }
+        if (h) r.h = h;
+        if (mode !== 'lite' && p.imgs?.length) {
+          r.im = await Promise.all(p.imgs.map(async ({src, x, y, w, r:ar, z}) => ({
+            s: mode === 'qr' ? await shrinkImg(src, 320, 0.55) : src, x, y, w, r:ar, z
+          })));
+        }
+        if (mode !== 'lite' && p.ink) {
+          const k = mode === 'qr' ? await shrinkInk(p.ink) : p.ink;
+          if (k) r.k = k;
+        }
+        return r;
+      };
+      if (pgs.length > 1) { q.pg = []; for (const p of pgs) q.pg.push(await pb(p)); }
+      else { Object.assign(q, await pb(pgs[0])); if (!q.h && n.body) q.b = n.body; }
       if (n.paper && n.paper !== 'theme') q.pp = n.paper;
       if (n.pat && n.pat !== 'blank') q.pt = n.pat;
       if (n.pageless) { q.pl = 1; q.pz = n.pz || {x:0, y:0, k:1}; }
-      if (mode !== 'lite' && n.imgs?.length) {
-        q.im = await Promise.all(n.imgs.map(async ({src, x, y, w, r, z}) => ({
-          s: mode === 'qr' ? await shrinkImg(src, 320, 0.55) : src, x, y, w, r, z
-        })));
-      }
-      if (mode !== 'lite' && n.ink) {
-        const k = mode === 'qr' ? await shrinkInk(n.ink) : n.ink;
-        if (k) q.k = k;
-      }
       o.n.push(q);
     }
     if (t === 's') { const s = S.sessions.find(x => x.id === id); if (s) { const {id:_, doneOn, ...r} = s; o.s.push(r); } }
@@ -621,29 +638,38 @@ function readable() {
 const oneOf = (v, a) => a.includes(v) ? v : a[0];
 const fin = (v, d = 0) => Number.isFinite(+v) ? +v : d;
 const dataImg = s => typeof s === 'string' && /^data:image\/(png|jpe?g|gif|webp);base64,/i.test(s) && !/["'<>\s]/.test(s) ? s : '';
+const impPg = (p, onInk) => {
+  const o = {html:p.h ? clean(String(p.h)) : '', imgs:[], ink:''};
+  o.imgs = (Array.isArray(p.im) ? p.im : []).slice(0, 30).map((i, k) => ({id:nid() + k, src:dataImg(i.s), x:Math.max(0, fin(i.x)), y:Math.max(0, fin(i.y)), w:Math.max(.04, Math.min(3, fin(i.w, .5))), r:Math.max(.05, Math.min(20, fin(i.r, 1))), z:i.z === 'back' ? 'back' : 'front'})).filter(i => i.src);
+  if (p.k && typeof p.k === 'object' && dataImg(p.k.s)) {
+    const k = p.k, inkIm = new Image();
+    inkIm.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = Math.min(3000, Math.max(1, fin(k.cw, 400)));
+      c.height = Math.min(3000, Math.max(1, fin(k.ch, 600)));
+      c.getContext('2d').drawImage(inkIm, fin(k.x), fin(k.y), fin(k.w, c.width), fin(k.h, c.height));
+      onInk(c.toDataURL());
+    };
+    inkIm.src = k.s;
+  } else if (dataImg(p.k)) o.ink = p.k;
+  return o;
+};
 function imp(o) {
   const sj = x => { x = String(x || '').slice(0, 40); if (x && !S.subjects.includes(x)) S.subjects.push(x); return x || S.subjects[0] || ''; };
   (o.n || []).forEach(n => {
-    const cleanH = n.h ? clean(String(n.h)) : undefined;
-    let bodyTxt = String(n.b || '').slice(0, 50000);
-    if (!bodyTxt && cleanH) { const tmp = document.createElement('div'); tmp.innerHTML = cleanH; bodyTxt = tmp.innerText; }
-    const nt = {id:nid(), title:String(n.t || '').slice(0, 120), subj:sj(n.s), ch:String(n.c || '').slice(0, 40), body:bodyTxt, html:cleanH, pinned:false, ts:Date.now()};
+    const nt = {id:nid(), title:String(n.t || '').slice(0, 120), subj:sj(n.s), ch:String(n.c || '').slice(0, 40), body:'', pinned:false, ts:Date.now()};
+    const done = () => { save(); if (U.view === 'note' && U.note === nt.id) render(); };
     if (Object.hasOwn(PAPER, n.pp)) nt.paper = n.pp;
     if (Object.hasOwn(PAT, n.pt)) nt.pat = n.pt;
     if (n.pl) { const z = n.pz || {}; nt.pageless = true; nt.pz = {x:fin(z.x), y:fin(z.y), k:Math.max(.15, Math.min(5, fin(z.k, 1)))}; }
-    const im = (Array.isArray(n.im) ? n.im : []).slice(0, 30).map((i, k) => ({id:nid() + k, src:dataImg(i.s), x:Math.max(0, fin(i.x)), y:Math.max(0, fin(i.y)), w:Math.max(.04, Math.min(3, fin(i.w, .5))), r:Math.max(.05, Math.min(20, fin(i.r, 1))), z:i.z === 'back' ? 'back' : 'front'})).filter(i => i.src);
-    if (im.length) nt.imgs = im;
-    if (n.k && typeof n.k === 'object' && dataImg(n.k.s)) {
-      const k = n.k, inkIm = new Image();
-      inkIm.onload = () => {
-        const c = document.createElement('canvas');
-        c.width = Math.min(3000, Math.max(1, fin(k.cw, 400)));
-        c.height = Math.min(3000, Math.max(1, fin(k.ch, 600)));
-        c.getContext('2d').drawImage(inkIm, fin(k.x), fin(k.y), fin(k.w, c.width), fin(k.h, c.height));
-        nt.ink = c.toDataURL(); save(); if (U.view === 'note' && U.note === nt.id) render();
-      };
-      inkIm.src = k.s;
-    } else if (dataImg(n.k)) nt.ink = n.k;
+    if (Array.isArray(n.pg) && n.pg.length > 1) {
+      nt.pgs = n.pg.slice(0, 40).map((p, i) => { const pg = impPg(p, k => { pg.ink = k; if (nt.pi === i) nt.ink = k; done(); }); pg.tx = txOf(pg.html); return pg; });
+      nt.body = nt.pgs.map(p => p.tx).join('\n\n').slice(0, 50000); loadPg(nt, 0);
+    } else {
+      const pg = impPg(Array.isArray(n.pg) && n.pg[0] ? n.pg[0] : n, k => { nt.ink = k; done(); });
+      nt.html = pg.html || undefined; if (pg.imgs.length) nt.imgs = pg.imgs; if (pg.ink) nt.ink = pg.ink;
+      nt.body = String(n.b || '').slice(0, 50000) || txOf(pg.html);
+    }
     S.notes.push(nt);
   });
   (o.s || []).forEach(s => { if (/^\d{4}-\d\d-\d\d$/.test(s.date) && /^\d\d:\d\d$/.test(s.start) && /^\d\d:\d\d$/.test(s.end)) S.sessions.push({id:nid(), title:String(s.title || 'Session').slice(0, 120), subj:sj(s.subj), date:s.date, start:s.start, end:s.end, pri:oneOf(s.pri, ['Medium', 'Low', 'High']), rem:oneOf(s.rem, ['None', '5 min before', '10 min before', '30 min before']), rep:oneOf(s.rep, ['Never', 'Daily', 'Weekly']), doneOn:[]}); });
@@ -708,7 +734,7 @@ async function renderShareModal(lite = false) {
   const hasMedia = picked().some(({t, id}) => {
     if (t !== 'n') return false;
     const n = S.notes.find(x => x.id === id);
-    return n && (n.ink || n.imgs?.length || /<img|\.pdfpg/i.test(n.html || ''));
+    return n && pagesOf(n).some(p => p.ink || p.imgs?.length || /<img|\.pdfpg/i.test(p.html || ''));
   });
 
   let qrCode = await pack(await bundle(lite ? 'lite' : 'qr')), autoText = false;
@@ -896,15 +922,15 @@ views.note = () => {
   const n = curN(), dr = U.nm === 'draw'; if (U._nid !== n.id) { U._nid = n.id; U.pop = null; }
   const F = (i, c, v, l) => ib('cmd', i, l, '', `data-c="${c}"${v ? ` data-v="${v}"` : ''}`);
   const tool = (t, i, l) => ib('tool', i, l, dr && U.pen.t === t ? 'on' : '', `data-t="${t}"`);
-  return `<div class="nt"><div class="nthead">${ib('back', 'chevL', 'Back', 'back')}<input type="text" class="noteTitle" data-n="title" placeholder="Title" value="${esc(n.title)}"><div class="ntact">${dr ? ib('inkundo', 'undo', 'Undo') : F('undo', 'undo', '', 'Undo')}${dr ? ib('', 'redo', 'Redo', '', 'disabled') : F('redo', 'redo', '', 'Redo')}${ib('pinnote', 'pin', n.pinned ? 'Unpin' : 'Pin', n.pinned ? 'on' : '')}${ib('side', 'panel', 'Study with AI', U.side ? 'on' : '')}${ib('notemenu', 'more', 'More')}</div></div>
+  return `<div class="nt ${n.pageless ? 'cvm' : ''}"><div class="nthead">${ib('back', 'chevL', 'Back', 'back')}<input type="text" class="noteTitle" data-n="title" placeholder="Title" value="${esc(n.title)}"><div class="ntact">${dr ? ib('inkundo', 'undo', 'Undo') : F('undo', 'undo', '', 'Undo')}${dr ? ib('', 'redo', 'Redo', '', 'disabled') : F('redo', 'redo', '', 'Redo')}${ib('pinnote', 'pin', n.pinned ? 'Unpin' : 'Pin', n.pinned ? 'on' : '')}${ib('side', 'panel', 'Study with AI', U.side ? 'on' : '')}${ib('notemenu', 'more', 'More')}</div></div>
   <div class="ntmeta"><label class="psel"><select data-n="subj">${subjOpts(n.subj)}</select>${ic('chevD')}</label><input type="text" data-n="ch" placeholder="Chapter" value="${esc(n.ch || '')}"></div>
   ${U.nm === 'speak' ? speakPanel() : ''}
   <div class="ntbody ${U.side ? 'side' : ''}"><div class="page ${n.pageless ? 'pl' : ''} ${U.nm === 'img' ? 'imgmode' : ''}" data-p="${n.pat || 'blank'}" style="${n.pageless ? plStyle(n) : pageStyle(n)}">${n.pageless ? `<div class="world" id="world" style="${pageStyle(n)}transform:${pzT(n)}">` : ''}<div id="nb" contenteditable="true" data-ph="Start writing, paste from Docs/Word, or drop a file…">${n.html ?? htmlOf(n.body)}</div>${imgsHtml(n)}<canvas id="ink"></canvas>${n.pageless ? '</div><div class="zc"><button type="button" data-act="zoom" data-d="-1" aria-label="Zoom out">' + ic('minus') + '</button><button type="button" data-act="zoom" data-d="0">Fit</button><button type="button" data-act="zoom" data-d="1" aria-label="Zoom in">' + ic('plus') + '</button></div>' : ''}</div>
   ${U.side ? `<aside class="qside"><div class="qh"><b>${ic('sparkles')} Study with AI</b>${ib('side', 'x', 'Close')}</div><div class="card ai" id="qz"></div></aside>` : ''}</div>
   <input type="file" id="fimg" accept="image/*" hidden><input type="file" id="fpdf" accept=".pdf,.docx,.txt,.md,.html,.htm,.csv" hidden>
-  <div class="ntdock"><small id="saved">Saved ${new Date(n.ts).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'})}</small><div id="pop" class="pop" ${U.pop ? '' : 'hidden'}>${popHtml()}</div>
+  <div class="ntdock"><div class="pgrow"><small id="saved">Saved ${new Date(n.ts).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'})}</small>${n.pageless ? '' : pgBar(n)}</div><div id="pop" class="pop" ${U.pop ? '' : 'hidden'}>${popHtml()}</div>
   <div class="dr1 ${dr ? '' : 'fmt'}">${U.nm === 'img' ? imgBar() : dr ? swatches() + sizeRg() : F('<b>B</b>', 'bold', '', 'Bold') + F('<i>I</i>', 'italic', '', 'Italic') + F('<u>U</u>', 'underline', '', 'Underline') + F('<b>H</b>', 'formatBlock', 'h2', 'Heading') + F('list', 'insertUnorderedList', '', 'Bullets') + F('listO', 'insertOrderedList', '', 'Numbered') + ib('todo', 'checkSq', 'Checklist') + F('highlighter', 'hiliteColor', '#b9d175', 'Highlight')}</div>
-  <div class="dr2">${ib('nmode', 'keyboard', 'Type', !dr && U.nm !== 'speak' ? 'on' : '', 'data-m="type"')}${tool('pen', 'pen', 'Pen')}${tool('marker', 'highlighter', 'Highlighter')}${tool('eraser', 'eraser', 'Eraser')}<i class="sep"></i>${ib('img', 'image', 'Add image')}${ib('nmode', 'move', 'Move and resize images', U.nm === 'img' ? 'on' : '', 'data-m="img"')}${ib('pdfin', 'fileIn', 'Import file')}${ib('fromnote', 'layers', 'Insert from note')}${ib('pagestyle', 'page', 'Page settings', U.pop === 'page' ? 'on' : '')}${ib('nmode', 'mic', 'Speech to note', U.nm === 'speak' ? 'on' : '', 'data-m="speak"')}${ib('pageless', 'expand', 'Pageless mode', n.pageless ? 'on' : '')}${ib('exportpdf', 'download', n.pageless ? 'Export image' : 'Export PDF')}</div></div></div>`;
+  <div class="dr2">${ib('nmode', 'keyboard', 'Type', !dr && U.nm !== 'speak' ? 'on' : '', 'data-m="type"')}${tool('pen', 'pen', 'Pen')}${tool('marker', 'highlighter', 'Highlighter')}${tool('eraser', 'eraser', 'Eraser')}<i class="sep"></i>${ib('img', 'image', 'Add image')}${ib('nmode', 'move', 'Move and resize images', U.nm === 'img' ? 'on' : '', 'data-m="img"')}${ib('pdfin', 'fileIn', 'Import file')}${ib('fromnote', 'layers', 'Insert from note')}${ib('pagestyle', 'page', 'Page settings', U.pop === 'page' ? 'on' : '')}${ib('nmode', 'mic', 'Speech to note', U.nm === 'speak' ? 'on' : '', 'data-m="speak"')}${ib('pageless', 'expand', n.pageless ? 'Exit canvas mode' : 'Canvas mode (fullscreen)', n.pageless ? 'on' : '')}${ib('exportpdf', 'download', 'Download PDF')}</div></div></div>`;
 };
 const _pen = A.pen, _inkc = A.inkc;
 Object.assign(A, {
@@ -915,14 +941,17 @@ Object.assign(A, {
   pen: (d, e) => { _pen(d, e); document.querySelectorAll('[data-act=tool]').forEach(b => b.classList.toggle('on', b.dataset.t === U.pen.t)); popRefresh(); },
   inkc: (d, e) => { _inkc(d, e); popRefresh(); },
   side: () => { U.side = !U.side; render(); },
-  exportpdf: () => {
-    if (curN().pageless) return exportImg();
-    const n = curN(), pg = $('.page'), cv = $('#ink'), cs = getComputedStyle(pg), W = pg.clientWidth, H = pg.clientHeight;
-    const ink = cv && cv.width ? cv.toDataURL('image/png') : (n.ink || ''), w = window.open('', '_blank'); if (!w) return toast('Allow pop-ups to export');
-    const st = pageStyle(n).replace(/background-color:[^;]+;color:[^;]+;/, `background-color:${cs.backgroundColor};color:${cs.color};`).replace(/--pl:[^;]+;/, `--pl:color-mix(in srgb,${cs.color} 20%,transparent);`);
-    w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${esc(n.title || 'Untitled')}</title><style>${PDFCSS}body{width:${W}px;padding:18px}main{padding:0;overflow:visible;min-height:${H}px}.nbx{padding:14px 16px 18px;line-height:var(--lh,1.65)}.ink{position:absolute;left:0;top:0;width:${W}px;height:${H}px;border-radius:0;pointer-events:none;z-index:3}.imgs{position:absolute;inset:0}.fi{position:absolute}.fi img{width:100%;display:block;max-width:none;border-radius:0}.fi.back{z-index:0}.fi.front{z-index:2}.nbx{position:relative;z-index:1}.pdfpg{margin:0 0 8px}.pdfpg img{width:100%;display:block;border-radius:0}</style></head><body><header><span>Studity</span><em>${esc(n.subj)}${n.ch ? ' · ' + esc(n.ch) : ''}</em></header><h1>${esc(n.title || 'Untitled')}</h1><p class="meta">${short(iso(new Date(n.ts)))}</p><main style="${st}"><div class="nbx">${ed().innerHTML}</div>${imgsHtml(n, 1)}${ink ? `<img class="ink" src="${ink}">` : ''}</main><footer>Exported from Studity on ${new Date().toLocaleDateString()}</footer></body></html>`);
-    w.document.close();
-    setTimeout(() => { const h = Math.ceil(w.document.documentElement.scrollHeight) + 4; w.document.head.insertAdjacentHTML('beforeend', `<style>@page{size:${W + 36}px ${h}px;margin:0}</style>`); w.print(); }, 700);
+  exportpdf: () => exportPdf(),
+  pgprev: () => { const n = curN(); if (n.pgs && n.pi > 0) gotoPg(n, n.pi - 1); },
+  pgnext: () => { const n = curN(); if (n.pgs && n.pi < n.pgs.length - 1) gotoPg(n, n.pi + 1); },
+  pgadd: () => { const n = curN(); if (!n.pgs) { n.pgs = [{}]; n.pi = 0; } stash(n); n.pgs.splice(n.pi + 1, 0, {html:'', ink:'', imgs:[], tx:''}); gotoPg(n, n.pi + 1); toast('Page ' + (n.pi + 1) + ' added'); },
+  pgdel: () => {
+    const n = curN(); if (pgCount(n) < 2) return; stash(n);
+    const at = n.pi, gone = n.pgs.splice(at, 1)[0];
+    if (n.pgs.length === 1) { const q = n.pgs[0]; n.pgs = undefined; n.pi = undefined; n.html = q.html; n.ink = q.ink || undefined; n.imgs = q.imgs?.length ? q.imgs : undefined; n.ts = Date.now(); U.ink = []; U.ih = null; save(); render(); }
+    else gotoPg(n, Math.min(at, n.pgs.length - 1), true);
+    n.body = bodyOf(n, n.pgs ? n.pgs[n.pi].tx : txOf(n.html));
+    toast('Page deleted', () => { if (!n.pgs) { n.pgs = [{}]; n.pi = 0; } stash(n); n.pgs.splice(at, 0, gone); if (at <= n.pi) n.pi++; gotoPg(n, at); });
   }
 });
 document.addEventListener('mousedown', e => { if (e.target.closest('.ntdock [data-act=cmd],.ntdock [data-act=todo],.nthead [data-act=cmd]')) e.preventDefault(); });
@@ -1076,8 +1105,20 @@ document.addEventListener('pointerdown', e => {
 Object.assign(A, {
   imgz: () => { const o = curN().imgs?.find(i => i.id === U.si); if (!o) return toast('Tap an image first'); imgPush(); o.z = o.z === 'back' ? 'front' : 'back'; save(); toast(o.z === 'back' ? 'Image sent behind text' : 'Image in front'); document.querySelector('.fi.sel')?.classList.toggle('back', o.z === 'back'); document.querySelector('.fi.sel')?.classList.toggle('front', o.z !== 'back'); },
   imgdel: () => { const n = curN(); if (!n.imgs?.some(i => i.id === U.si)) return toast('Tap an image first'); imgPush(); n.imgs = n.imgs.filter(i => i.id !== U.si); U.si = null; save(); render(); },
-  pageless: () => { const n = curN(); n.pageless = !n.pageless; n.pz ||= {x:0, y:0, k:1}; save(); render(); toast(n.pageless ? 'Pageless: pinch, Ctrl+scroll or use + / − to zoom' : 'Page mode'); },
+  pageless: () => { const n = curN(); n.pageless = !n.pageless; n.pz ||= {x:0, y:0, k:1}; save(); render(); toast(n.pageless ? (pgCount(n) > 1 ? 'Canvas shows the current page only. ' : '') + 'Pinch, Ctrl+scroll or use + / − to zoom. Esc exits' : 'Page mode'); },
   zoom: d => { const n = curN(), z = n.pz, pg = $('.page'), k2 = +d.d === 0 ? 1 : Math.max(.15, Math.min(5, z.k * (+d.d > 0 ? 1.25 : .8))), cx = pg.clientWidth / 2, cy = pg.clientHeight / 2; if (+d.d === 0) { z.x = z.y = 0; } else { z.x = cx - (cx - z.x) * k2 / z.k; z.y = cy - (cy - z.y) * k2 / z.k; } z.k = k2; $('#world').style.transform = pzT(n); save(); }
+});
+/* delete one imported PDF page: tap the x in its top-right corner (drawn by CSS, so it never ends up in the saved note) */
+function delPdfPage(el) {
+  const e = ed(), before = e.innerHTML, i = [...e.querySelectorAll('.pdfpg')].indexOf(el) + 1;
+  el.remove(); if (!e.textContent.trim() && !e.querySelector('img,.pdfpg,input')) e.innerHTML = '<p><br></p>';
+  e.dispatchEvent(new Event('input', {bubbles:true}));
+  toast('PDF page ' + i + ' removed', () => { e.innerHTML = before; e.dispatchEvent(new Event('input', {bubbles:true})); });
+}
+document.addEventListener('click', e => {
+  const pg = e.target.closest?.('#nb .pdfpg'); if (!pg || U.nm === 'draw' || U.nm === 'img') return;
+  const r = pg.getBoundingClientRect(), k = r.width / pg.offsetWidth || 1;
+  if (e.clientX >= r.right - 46 * k && e.clientY <= r.top + 46 * k) delPdfPage(pg);
 });
 /* pageless pan / zoom */
 function plInit() {
@@ -1093,9 +1134,8 @@ function plInit() {
   const end = e => { ps.delete(e.pointerId); if (ps.size < 2) { g = null; setTimeout(() => U.gest = 0, 80); } pan = null; save(); };
   pg.addEventListener('pointerup', end, true); pg.addEventListener('pointercancel', end, true);
 }
-async function exportImg() {
-  const n = curN(), cv = $('#ink'), nb = ed(), cs = getComputedStyle($('.page')), W = cv.width, H = cv.height; toast('Rendering image…');
-  const load = s => new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = s; });
+async function worldCanvas() {
+  const n = curN(), cv = $('#ink'), nb = ed(), cs = getComputedStyle($('.page')), W = cv.width, H = cv.height, load = loadImg;
   const ims = await Promise.all((n.imgs || []).map(async o => ({o, im:await load(o.src)}))), d = cv.getContext('2d').getImageData(0, 0, W, H).data;
   let x0 = W, y0 = H, x1 = 0, y1 = 0; for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2) if (d[(y * W + x) * 4 + 3]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
   const rs = [[nb.offsetLeft, nb.offsetTop, nb.offsetWidth, nb.offsetHeight]]; if (x1 >= x0) rs.push([x0, y0, x1 - x0, y1 - y0]); ims.forEach(({o, im}) => im && rs.push([o.x * W, o.y, o.w * W, o.w * W * im.height / im.width]));
@@ -1105,9 +1145,94 @@ async function exportImg() {
   c.fillStyle = cs.backgroundColor; c.fillRect(0, 0, bw, bh); c.strokeStyle = cs.color; c.fillStyle = cs.color; c.globalAlpha = .18;
   const pt = n.pat || 'blank', st = pt === 'lines' ? 28 : 24; if (pt !== 'blank') for (let y = Math.ceil(by / st) * st; y < by + bh; y += st) { if (pt === 'lines' || pt === 'grid') { c.beginPath(); c.moveTo(0, y - by); c.lineTo(bw, y - by); c.stroke(); } if (pt !== 'lines') for (let x = Math.ceil(bx / st) * st; x < bx + bw; x += st) pt === 'grid' ? (c.beginPath(), c.moveTo(x - bx, 0), c.lineTo(x - bx, bh), c.stroke()) : c.fillRect(x - bx - 1, y - by - 1, 2, 2); }
   c.globalAlpha = 1; const put = z => ims.filter(({o}) => (o.z === 'back') === z).forEach(({o, im}) => im && c.drawImage(im, o.x * W - bx, o.y - by, o.w * W, o.w * W * im.height / im.width)); put(true);
-  const cl = nb.cloneNode(true); cl.querySelectorAll('.pdfpg img').forEach(i => i.style.visibility = 'hidden'); const xml = new XMLSerializer().serializeToString(cl), ti = await load('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${nb.offsetWidth}" height="${nb.offsetHeight}"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml" style="font:${getComputedStyle(nb).font};color:${cs.color}">${xml}</div></foreignObject></svg>`));
+  const ti = await textLayer(nb, nb.offsetWidth, nb.offsetHeight);
   pdf.forEach(p => p.im && c.drawImage(p.im, p.x - bx, p.y - by, p.w, p.h)); ti && c.drawImage(ti, nb.offsetLeft - bx, nb.offsetTop - by); put(false); c.drawImage(cv, bx, by, bw, bh, 0, 0, bw, bh);
-  o.toBlob(b => { if (!b) return toast('Could not render the image'); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = (n.title || 'note') + '.png'; a.click(); toast('Image saved'); });
+  o._w = bw; o._h = bh; return o;
+}
+
+/* ---- PDF download: every page is drawn onto a canvas, saved as a JPEG and wrapped in a small hand-written PDF file. No print dialog. ---- */
+function loadImg(src) { return new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; }); }
+const expCss = ac => `.x,.x *{box-sizing:border-box;margin:0}.x h2{font-size:18px;font-weight:800;margin:10px 0 6px;color:${ac}}.x p{margin:0 0 6px}.x ul,.x ol{padding-left:22px;margin:6px 0}.x img{max-width:100%;border-radius:8px;margin:6px 0;display:block}.x .pdfpg{margin:0 0 10px;border-radius:6px;overflow:hidden}.x .pdfpg img{width:100%;margin:0;border-radius:0}.x input[type=checkbox]{width:15px;height:15px;vertical-align:-2px}.x [style*=background]{color:#450C3F}`;
+const xStyle = (cs, w) => `.x{width:${w}px;font-family:${cs.fontFamily};font-size:${cs.fontSize};font-weight:${cs.fontWeight};line-height:${cs.lineHeight};color:${cs.color};padding:${cs.padding};overflow-wrap:anywhere}`;
+/* the note text as a transparent image (an SVG foreignObject), styled like the editor */
+async function textLayer(el, w, h) {
+  const cs = getComputedStyle(el), cl = el.cloneNode(true), box = el.querySelectorAll('input[type=checkbox]');
+  cl.querySelectorAll('input[type=checkbox]').forEach((b, i) => b.toggleAttribute('checked', !!box[i]?.checked));
+  cl.querySelectorAll('.pdfpg img').forEach(i => i.style.visibility = 'hidden');
+  const xs = new XMLSerializer(), inner = [...cl.childNodes].map(c => xs.serializeToString(c)).join('');
+  const ac = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#B9D175';
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml"><style>${expCss(ac)}${xStyle(cs, w)}</style><div class="x">${inner}</div></div></foreignObject></svg>`;
+  return loadImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg));   // a data: URL keeps the canvas exportable (blob: URLs taint it)
+}
+function paintPat(c, pat, W, H, col) {
+  if (!pat || pat === 'blank') return;
+  c.save(); c.globalAlpha = .2; c.fillStyle = col;
+  if (pat === 'lines') for (let y = 41; y < H; y += 28) c.fillRect(0, y, W, 1);
+  else if (pat === 'grid') { for (let y = 0; y < H; y += 24) c.fillRect(0, y, W, 1); for (let x = 0; x < W; x += 24) c.fillRect(x, 0, 1, H); }
+  else for (let y = 12; y < H; y += 24) for (let x = 12; x < W; x += 24) { c.beginPath(); c.arc(x, y, 1.3, 0, 7); c.fill(); }
+  c.restore();
+}
+const clipTxt = (c, t, m) => { let r = t; while (r.length > 1 && c.measureText(r).width > m) r = r.slice(0, -1); return r === t ? t : r.trimEnd() + '…'; };
+/* one note page -> canvas. `band` = height of the title strip drawn above the page (first page only) */
+async function pageCanvas(n, p, W, band) {
+  const pgCs = getComputedStyle($('.page')), liveCs = getComputedStyle(ed()), ac = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#B9D175';
+  const host = document.createElement('div'); host.style.cssText = `position:fixed;left:-99999px;top:0;width:${W}px;visibility:hidden;pointer-events:none`;
+  host.innerHTML = `<style>${expCss(ac)}${xStyle(liveCs, W)}</style><div class="x">${p.html || ''}</div>`; document.body.append(host);
+  try {
+    const x = host.querySelector('.x'); await Promise.all([...x.querySelectorAll('img')].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; })));
+    const nbH = Math.ceil(x.offsetHeight), xr = x.getBoundingClientRect(), pdfs = [...x.querySelectorAll('.pdfpg img')].map(im => { const r = im.getBoundingClientRect(); return {im, x:r.left - xr.left, y:r.top - xr.top, w:r.width, h:r.height}; });
+    const [ims, ink] = await Promise.all([Promise.all((p.imgs || []).map(async o => ({o, im:await loadImg(o.src)}))), p.ink ? loadImg(p.ink) : null]);
+    let H = Math.max(Math.round(W * 1.414), nbH); ims.forEach(({o, im}) => im && (H = Math.max(H, o.y + o.w * W * im.height / im.width + 30)));
+    const is = ink ? W / ink.width : 1; if (ink) H = Math.max(H, ink.height * is); H = Math.ceil(H);
+    const tot = H + band, sc = Math.min(2, 16000 / tot), cv = document.createElement('canvas'); cv.width = Math.round(W * sc); cv.height = Math.round(tot * sc);
+    const c = cv.getContext('2d'), fg = pgCs.color; c.scale(sc, sc);
+    c.fillStyle = pgCs.backgroundColor; c.fillRect(0, 0, W, tot);
+    if (band) {
+      c.fillStyle = fg; c.textBaseline = 'alphabetic'; c.font = '800 22px Inter,system-ui,sans-serif'; c.fillText(clipTxt(c, n.title || 'Untitled', W - 40), 20, 34);
+      c.globalAlpha = .65; c.font = '500 12px Inter,system-ui,sans-serif'; c.fillText(clipTxt(c, `${n.subj || ''}${n.ch ? ' · ' + n.ch : ''} · ${short(iso(new Date(n.ts)))}`, W - 40), 20, 54);
+      c.globalAlpha = .2; c.fillRect(20, band - 6, W - 40, 1); c.globalAlpha = 1;
+    }
+    c.translate(0, band); paintPat(c, n.pat, W, H, fg);
+    const put = back => ims.filter(({o}) => (o.z === 'back') === back).forEach(({o, im}) => im && c.drawImage(im, o.x * W, o.y, o.w * W, o.w * W * im.height / im.width));
+    put(true); pdfs.forEach(d => c.drawImage(d.im, d.x, d.y, d.w, d.h));
+    const ti = await textLayer(x, W, nbH); if (ti) c.drawImage(ti, 0, 0, W, nbH);
+    put(false); if (ink) c.drawImage(ink, 0, 0, ink.width * is, ink.height * is);
+    return {cv, tot};
+  } finally { host.remove(); }
+}
+/* minimal PDF writer: one JPEG per page */
+function pdfBlob(pages) {
+  const enc = new TextEncoder(), parts = [], offs = []; let len = 0;
+  const put = d => { const u = typeof d === 'string' ? enc.encode(d) : d; parts.push(u); len += u.length; };
+  const obj = (id, body, stream) => { offs[id] = len; put(`${id} 0 obj\n${body}`); if (stream) { put('\nstream\n'); put(stream); put('\nendstream'); } put('\nendobj\n'); };
+  put('%PDF-1.4\n%\xe2\xe3\xcf\xd3\n');
+  obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2, `<< /Type /Pages /Count ${pages.length} /Kids [${pages.map((_, i) => `${3 + i * 3} 0 R`).join(' ')}] >>`);
+  pages.forEach((pg, i) => {
+    const id = 3 + i * 3, k = Math.min(.75, 14400 / pg.h), w = +(pg.w * k).toFixed(2), h = +(pg.h * k).toFixed(2), cs = `q ${w} 0 0 ${h} 0 0 cm /Im0 Do Q`;
+    obj(id, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}] /Resources << /XObject << /Im0 ${id + 2} 0 R >> >> /Contents ${id + 1} 0 R >>`);
+    obj(id + 1, `<< /Length ${cs.length} >>`, cs);
+    obj(id + 2, `<< /Type /XObject /Subtype /Image /Width ${pg.pw} /Height ${pg.ph} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${pg.jpg.length} >>`, pg.jpg);
+  });
+  const N = 3 + pages.length * 3, at = len; let x = `xref\n0 ${N}\n0000000000 65535 f \n`;
+  for (let i = 1; i < N; i++) x += `${String(offs[i]).padStart(10, '0')} 00000 n \n`;
+  put(x + `trailer\n<< /Size ${N} /Root 1 0 R >>\nstartxref\n${at}\n%%EOF\n`);
+  return new Blob(parts, {type:'application/pdf'});
+}
+let exporting = false;
+async function exportPdf() {
+  if (exporting) return; exporting = true; const n = curN(); toast('Creating PDF…');
+  try {
+    const pages = [], add = async (cv, w, h) => {
+      const b = await new Promise(r => cv.toBlob(r, 'image/jpeg', .9)); if (!b) throw Error('jpeg');
+      pages.push({jpg:new Uint8Array(await b.arrayBuffer()), pw:cv.width, ph:cv.height, w, h}); cv.width = cv.height = 0;
+    };
+    if (n.pageless) { const cv = await worldCanvas(); await add(cv, cv._w, cv._h); }
+    else { const W = $('.page').clientWidth, list = pagesOf(n); for (let i = 0; i < list.length; i++) { if (list.length > 1) toast(`Creating PDF… page ${i + 1} of ${list.length}`); const r = await pageCanvas(n, list[i], W, i ? 0 : 70); await add(r.cv, W, r.tot); } }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(pdfBlob(pages)); a.download = ((n.title || 'note').replace(/[\\/:*?"<>|\x00-\x1f]+/g, '-').trim().slice(0, 80) || 'note') + '.pdf';
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); toast('PDF downloaded');
+  } catch (e) { console.error(e); toast('Could not create the PDF'); }
+  finally { exporting = false; }
 }
 
 const fired = new Set();
