@@ -68,7 +68,7 @@ function sheet(html, onSubmit) {
 }
 let qrAnim = null;
 const stopQrAnim = () => { clearInterval(qrAnim); qrAnim = null; };
-const closeSheet = () => { stopCam(); stopQrAnim(); $('#modal').hidden = true; };
+const closeSheet = () => { try { U.nfcAc?.abort(); } catch {} stopCam(); stopQrAnim(); $('#modal').hidden = true; };
 const cancelBtn = '<button type="button" class="btn dark" data-act="close">Cancel</button>';
 
 const themeBtn = () => `<button class="round" data-act="theme" aria-label="Toggle theme">${ic(S.theme === 'dark' ? 'sun' : 'moon')}</button>`;
@@ -341,7 +341,7 @@ function noteList() {
   if (U.nf === 'recent') n = n.filter(x => Date.now() - x.ts < 7 * 864e5).sort((a, b) => b.ts - a.ts);
   const q = U.q.toLowerCase(); if (q) n = n.filter(x => (x.title + x.body + x.subj).toLowerCase().includes(q));
   return n.map(x => `<div class="card note" data-sk="n:${x.id}" data-act="opennote" data-id="${x.id}"><div class="t">${icon(x.subj)}${esc(x.title) || 'Untitled'}${x.pinned ? ic('pin', 'ntpin') : ''}</div><div class="m">${esc(x.subj)}${x.ch ? ' · ' + esc(x.ch) : ''} · ${short(iso(new Date(x.ts)))}</div><p>${esc((x.body || '').split('\n').find(l => l.trim()) || '')}</p></div>`).join('') +
-    `<div class="card empty"><p>${n.length ? 'You have no other notes' : 'No notes found'}</p><button class="btn" data-act="newnote">Create your first note</button></div>`;
+    (n.length ? '' : S.notes.length ? '<div class="card empty"><p>No notes found</p></div>' : '<div class="card empty"><p>You have no notes yet</p><button class="btn" data-act="newnote">Create your first note</button></div>');
 }
 function paint() {
   const c = $('#clock'); if (!c) return;
@@ -371,7 +371,7 @@ function render(anim) {
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === U.view));
   paint(); mount(anim); try { setFav(U.view === 'focus' && U.fv ? U.fv.m : stageOf().m); } catch {} v.classList.toggle('selmode', !!U.selMode); updSel();
 }
-const go = (v, back) => { U.rng = null; U.selMode = 0; U.ss.clear(); if (v === 'note' && U.view !== 'note') { U.selTxt = ''; U.qz = null; } if (v === 'note' && U.view !== 'note') { U.nm = 'type'; U.ink = []; } if (back) U.prev = back; U.view = v; window.scrollTo(0, 0); render(true); };
+const go = (v, back) => { if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); clearInterval(U.qzI); U.rng = null; U.selMode = 0; U.ss.clear(); if (v === 'note' && U.view !== 'note') { U.selTxt = ''; U.qz = null; } if (v === 'note' && U.view !== 'note') { U.nm = 'type'; U.ink = []; } if (back) U.prev = back; U.view = v; window.scrollTo(0, 0); render(true); };
 function credit(min) {
   if (min < 1) return; rollDay();
   S.st.todayMin += min; S.st.total += min; S.hist[today] = (S.hist[today] || 0) + min; save();
@@ -401,7 +401,7 @@ const A = {
   sel: d => { U.sel = d.d; render(); },
   pickday: d => { U.sel = d.d; U.mode = 'day'; render(true); },
   filter: d => { U.nf = d.f; render(); },
-  quick: () => sheet(`<h3>Quick add</h3><div class="g2"><button type="button" class="btn" data-act="addsession">Study session</button><button type="button" class="btn" data-act="newnote">Note</button><button type="button" class="btn dark" data-act="newexam">Exam / deadline</button><button type="button" class="btn dark" data-act="newsubj">Subject</button><button type="button" class="btn dark full" data-act="close">Cancel</button></div>`),
+  quick: () => sheet(`<h3>Quick add</h3><div class="g2"><button type="button" class="btn" data-act="addsession">Study session</button><button type="button" class="btn" data-act="newnote">Note</button><button type="button" class="btn dark" data-act="newexam">Exam / deadline</button><button type="button" class="btn dark" data-act="newsubj">Subject</button><button type="button" class="btn dark full" data-act="nfcadd">${ic('nfc')} Add from an NFC tag</button><button type="button" class="btn dark full" data-act="close">Cancel</button></div>`),
   addsession: () => { closeSheet(); U.edit = null; go('session', U.view); },
   editsession: d => { U.edit = S.sessions.find(x => x.id == d.id); go('session', U.view); },
   delsession: () => { const un = undoer(['sessions']); S.sessions = S.sessions.filter(x => x.id !== U.edit.id); save(); toast('Session deleted', un); go(U.prev); },
@@ -481,7 +481,7 @@ document.addEventListener('paste', e => { if (e.target.id !== 'nb') return; cons
   if (f) { e.preventDefault(); readImg(f, 900, 'image/jpeg', u => ins(`<img src="${u}">`)); } else if (h) { e.preventDefault(); ins(clean(h)); } });
 document.addEventListener('dragover', e => { if (e.target.closest('.page')) e.preventDefault(); });
 document.addEventListener('drop', e => { if (!e.target.closest('.page') || !e.dataTransfer.files.length) return; e.preventDefault(); [...e.dataTransfer.files].forEach(f => f.type.startsWith('image/') ? readImg(f, 900, 'image/jpeg', u => ins(`<img src="${u}">`)) : importFile(f)); });
-document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!$('#modal').hidden) return closeSheet(); if (U.view === 'note' && curN()?.pageless && !e.target.matches?.('input,textarea,select')) A.pageless(); });
+document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!$('#modal').hidden) return closeSheet(); if (U.view === 'note' && curN()?.pageless && !U.qz?.full && !e.target.matches?.('input,textarea,select')) A.pageless(); });
 document.addEventListener('keydown', e => {
   const t = e.target; if (e.key !== 'Enter' || e.isComposing || !t.matches?.('input, select') || /^(checkbox|radio|file|button|submit|range|color)$/.test(t.type) || t.form) return;
   e.preventDefault(); t.blur();
@@ -537,7 +537,7 @@ let AI = {}; try { AI = JSON.parse(localStorage.getItem('studyfm.ai')) || {}; } 
 const copyTxt = async t => { try { await navigator.clipboard.writeText(t); } catch { const a = document.createElement('textarea'); a.value = t; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); } };
 const dleft = d => { const n = Math.round((P(d) - P(today)) / 864e5); return n === 0 ? 'Today' : n > 0 ? n + 'd' : 'Past'; };
 const exRow = e => `<div class="card row exam" data-sk="e:${e.id}"><span class="icb">${icon(e.subj)}</span><div class="tx" style="cursor:default"><b>${esc(e.name)}</b><div class="sub">Exam · ${esc(e.subj)} · ${short(e.date)}</div></div><b class="d">${dleft(e.date)}</b></div>`;
-const selBtns = () => `<button class="pill ${U.selMode ? 'on' : ''}" data-act="selmode">${U.selMode ? 'Done' : 'Select'}</button><button class="round" data-act="receive" title="Receive (scan QR / NFC)" aria-label="Receive">${ic('scan')}</button>`;
+const selBtns = () => `<button class="pill ${U.selMode ? 'on' : ''}" data-act="selmode">${U.selMode ? 'Done' : 'Select'}</button><button class="round" data-act="nfcadd" title="Add a note or schedule from an NFC tag" aria-label="Add from NFC tag">${ic('nfc')}</button><button class="round" data-act="receive" title="Receive (scan QR / NFC)" aria-label="Receive">${ic('scan')}</button>`;
 
 /* ---- share codes ---- */
 const b64u = u => { let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
@@ -786,7 +786,21 @@ Object.assign(A, {
   delsel: () => sheet(`<h3>Delete ${U.ss.size} item${U.ss.size > 1 ? 's' : ''}?</h3><p class="muted" style="margin-bottom:14px">This can't be undone.</p><div class="g2">${cancelBtn}<button class="btn pink">Delete</button></div>`, () => {
     const un = undoer(['notes', 'sessions', 'exams']); picked().forEach(({t, id}) => { if (t === 'n') S.notes = S.notes.filter(x => x.id !== id); if (t === 's') S.sessions = S.sessions.filter(x => x.id !== id); if (t === 'e') S.exams = S.exams.filter(x => x.id !== id); });
     U.ss.clear(); U.selMode = 0; save(); closeSheet(); render(); toast('Deleted', un); }),
-  nfcwrite: async () => { if (!('NDEFReader' in self)) return toast('NFC needs Chrome on Android. Phone-to-phone taps are not possible on the web.'); try { toast('Hold an NFC tag to the back of your phone…'); await new NDEFReader().write({records:[{recordType:'text', data:U.code}]}); toast('Written to tag ✓'); } catch (e) { toast('NFC: ' + (e.message || e)); } },
+  nfcwrite: async () => {
+    if (!('NDEFReader' in self)) return toast('NFC needs Chrome on Android. Phone-to-phone taps are not possible on the web.');
+    const link = /^https?:\/\//.test(U.code || '');
+    try { toast('Hold an NFC tag to the back of your phone…'); await new NDEFReader().write({records:[{recordType:link ? 'url' : 'text', data:U.code}]}); toast('Written to tag ✓'); }
+    catch (e) { toast(/size|large|capacity|space|NotSupported/i.test(e.name + ' ' + e.message) ? 'That tag is too small for this. Use the share link (needs internet) or a bigger tag such as NTAG216' : 'NFC: ' + (e.message || e)); }
+  },
+  nfcadd: async () => {
+    if (!('NDEFReader' in self)) return toast('NFC needs Chrome on Android');
+    U.nfcAc?.abort(); const ac = U.nfcAc = new AbortController();
+    sheet(`<h3>Add from NFC tag</h3><p class="muted" style="margin-bottom:12px">Hold the back of your phone against a Studity tag. A tag can add a note, a study session or an exam. To make one, select it, press Share, then Write to NFC tag.</p><div class="g2">${cancelBtn.replace('class="btn dark"', 'class="btn dark full"')}</div>`);
+    try {
+      const r = new NDEFReader(); await r.scan({signal:ac.signal});
+      r.onreading = e => { for (const m of e.message.records) { if (m.recordType !== 'text' && m.recordType !== 'url') continue; let t = ''; try { t = new TextDecoder(m.encoding || 'utf-8').decode(m.data); } catch {} if (t.trim()) { ac.abort(); closeSheet(); return gotCode(t); } } toast('That tag does not hold a Studity note or schedule'); };
+    } catch (e) { closeSheet(); toast(e.name === 'NotAllowedError' ? 'Allow NFC for this site to scan tags' : 'NFC: ' + (e.message || e)); }
+  },
   receive: () => sheet(`<h3>Receive</h3><video id="cam" class="cam" playsinline muted hidden></video><div class="g2"><button type="button" class="btn" data-act="scan">Scan QR</button><button type="button" class="btn dark" data-act="nfcread">Read NFC tag</button><label class="btn dark full upl">Choose QR image<input type="file" id="qrimg" accept="image/*" hidden></label></div><label>Or paste a code / link</label><input type="text" id="pcode" placeholder="SFM1.…"><div class="g2" style="margin-top:10px">${cancelBtn}<button class="btn">Import</button></div>`, () => { const v = $('#pcode').value; v && gotCode(v); }),
   scan: async () => {
     const v = $('#cam'); try { cam = await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}}); } catch { return toast('Camera unavailable. Try "Choose QR image" or paste the code.'); }
@@ -811,7 +825,7 @@ Object.assign(A, {
     };
     tick();
   },
-  nfcread: async () => { if (!('NDEFReader' in self)) return toast('NFC needs Chrome on Android'); try { const r = new NDEFReader(); await r.scan(); toast('Hold an NFC tag near your phone…'); r.onreading = e => { for (const m of e.message.records) if (m.recordType === 'text') { closeSheet(); return gotCode(new TextDecoder(m.encoding || 'utf-8').decode(m.data)); } }; } catch (e) { toast('NFC: ' + (e.message || e)); } },
+  nfcread: () => A.nfcadd(),
 });
 document.addEventListener('change', async e => {
   if (e.target.id !== 'qrimg' || !e.target.files[0]) return;
@@ -843,33 +857,121 @@ Object.assign(A, {
 });
 document.addEventListener('selectionchange', () => { const e = ed(), s = getSelection(); if (e && s.rangeCount && e.contains(s.anchorNode)) { const t = s.toString().trim(); if (t) U.selTxt = t; } });
 
-/* ---- quiz + flashcards ---- */
+/* ---- quiz + flashcards: timers, full screen, history, answer review ---- */
+const mmss = t => Math.floor(t / 60) + ':' + pad(t % 60);
+const QTU = {'0':'Turn a timer on to practise under time pressure.', q:'seconds for each question or card', s:'minutes for the whole set'};
+const qzList = n => { if (n.quiz && !n.quizzes) { n.quizzes = [{id:nid(), ts:n.ts, items:n.quiz, runs:[]}]; delete n.quiz; } return n.quizzes || []; };
+const qzTotal = tm => tm.k === 'q' ? tm.v : tm.v * 60;
+const qzCfg = () => {
+  const k = $('#qtk')?.value ?? S.qt?.k ?? '0'; if (k === '0') return {k, v:0};
+  const lo = k === 'q' ? 5 : 1, hi = k === 'q' ? 600 : 180, raw = Math.round(+$('#qtv')?.value) || (S.qt?.k === k ? S.qt.v : k === 'q' ? 30 : 10);
+  return {k, v:Math.max(lo, Math.min(hi, raw))};
+};
+function qzStart(quiz, o = {}) {
+  const tm = o.tm || qzCfg(); if (!o.tm) { S.qt = tm; save(); }
+  U.qz = {qid:quiz.id, items:o.items || quiz.items, i:0, sc:0, mode:o.mode || 'quiz', pick:null, picks:[], known:[], flip:false, full:!!U.qz?.full, tm, sub:!!o.sub};
+  qzTimer(); qzDraw();
+}
+function qzTimer() {
+  clearInterval(U.qzI); const q = U.qz; if (!q || q.tm.k === '0' || q.done || q.review) return;
+  if (q.tm.k === 'q' || !q.end) q.end = Date.now() + qzTotal(q.tm) * 1000;
+  U.qzI = setInterval(qzTick, 250); qzTick();
+}
+function qzTick() {
+  const q = U.qz; if (!q || !$('#qz') || q.done || q.review) return clearInterval(U.qzI);
+  const tot = qzTotal(q.tm), left = Math.max(0, Math.ceil((q.end - Date.now()) / 1000)), el = $('#qtm'); q.left = left;
+  if (el) { el.textContent = mmss(left); el.closest('.qchip').classList.toggle('low', left <= 5 || left <= tot * .1); $('#qtb').style.width = left / tot * 100 + '%'; }
+  if (left > 0) return;
+  clearInterval(U.qzI);
+  if (q.tm.k === 's') return qzFinish(true);
+  if (q.mode === 'cards') { if (!q.flip) { q.flip = true; qzDraw(); } }
+  else if (q.pick == null) { q.pick = -1; q.picks[q.i] = -1; qzDraw(); }
+}
+function qzFinish(timeUp) {
+  const q = U.qz; clearInterval(U.qzI); q.done = true; q.timeUp = !!timeUp;
+  if (q.mode === 'quiz') q.items.forEach((_, k) => { if (q.picks[k] == null) q.picks[k] = -1; });
+  const quiz = !q.sub && qzList(curN()).find(x => x.id == q.qid);
+  if (quiz) { (quiz.runs ||= []).push({ts:Date.now(), mode:q.mode, sc:q.mode === 'quiz' ? q.sc : q.known.filter(Boolean).length, n:q.items.length, picks:q.mode === 'quiz' ? q.picks.slice() : null, known:q.mode === 'cards' ? q.items.map((_, k) => !!q.known[k]) : null, tm:q.tm}); quiz.runs = quiz.runs.slice(-20); save(); }
+  qzDraw();
+}
+function qzFull(on) {
+  const q = U.qz; if (!q) return; q.full = on; qzDraw();
+  if (on) document.documentElement.requestFullscreen?.().catch(() => {}); else if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+}
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && U.qz?.full) { U.qz.full = false; qzDraw(); } });
+document.addEventListener('keydown', e => {
+  const q = U.qz; if (!q?.full || !$('#qz') || e.ctrlKey || e.metaKey || e.target.matches?.('input,textarea,select')) return;
+  if (e.key === 'Escape') { e.preventDefault(); return qzFull(false); }
+  if (q.done || q.review) return;
+  if (q.mode === 'quiz') { if (/^[1-4]$/.test(e.key) && q.pick == null) A.qans({i:+e.key - 1}); else if ((e.key === 'Enter' || e.key === 'ArrowRight') && q.pick != null) A.qnav({n:1}); }
+  else if ((e.key === ' ' || e.key === 'Enter') && !q.flip) { e.preventDefault(); A.qflip(); }
+  else if (e.key === 'ArrowRight') q.flip ? A.qknow({v:'1'}) : A.qnav({n:1});
+  else if (e.key === 'ArrowLeft') q.flip ? A.qknow({v:'0'}) : A.qnav({n:-1});
+});
+document.addEventListener('change', e => {
+  if (e.target.id === 'qtk') { const k = e.target.value, v = $('#qtv'); v.disabled = k === '0'; v.min = k === 's' ? 1 : 5; v.max = k === 's' ? 180 : 600; v.value = k === 's' ? 10 : 30; $('#qtu').textContent = QTU[k]; }
+  if (e.target.id === 'qrun' && U.qz?.review) { U.qz.run = +e.target.value; qzDraw(); }
+});
+/* the answers + an explanation for every question. picks/known null = just the answer key */
+const qzReviewHtml = (items, picks, known, mode) => items.map((it, k) => {
+  const key = mode === 'quiz' ? !picks : !known, p = picks?.[k], ok = mode === 'cards' ? !!known?.[k] : p === it.answer;
+  const mine = key ? '' : mode === 'cards' ? (ok ? 'You knew this one' : 'Marked to review') : p == null || p === -1 ? 'No answer: ' + (p === -1 ? 'time ran out' : 'skipped') : 'Your answer: ' + esc(it.options[p]);
+  return `<div class="rvq ${key ? 'key' : ok ? 'ok' : 'no'}"><div class="rvh"><span class="rvb">${key ? k + 1 : ok ? '✓' : '✗'}</span><b>${esc(it.q)}</b></div>${mine ? `<div class="rva">${mine}</div>` : ''}${key || mode === 'cards' || !ok ? `<div class="rva good">${mode === 'cards' ? 'Answer' : 'Correct answer'}: ${esc(it.options[it.answer])}</div>` : ''}${it.why ? `<p class="rvw">${esc(it.why)}</p>` : ''}</div>`;
+}).join('');
+const qzTimerCtl = () => { const t = S.qt || {k:'0', v:30}, k = t.k;
+  return `<label>Timer</label><div class="two"><select id="qtk"><option value="0" ${k === '0' ? 'selected' : ''}>No timer</option><option value="q" ${k === 'q' ? 'selected' : ''}>Per question</option><option value="s" ${k === 's' ? 'selected' : ''}>Whole set</option></select><input type="number" id="qtv" min="${k === 's' ? 1 : 5}" max="${k === 's' ? 180 : 600}" value="${k === '0' ? 30 : t.v}" ${k === '0' ? 'disabled' : ''}></div><small id="qtu" style="display:block;margin-top:4px">${QTU[k]}</small>`; };
+function qzHome(c, n) {
+  const list = qzList(n), day = ts => short(iso(new Date(ts)));
+  c.innerHTML = `<b>${ic('brain')} Quiz & flashcards</b><p class="muted" style="margin:6px 0">AI writes questions from this note${U.selTxt ? ' or the text you highlighted' : ''}.</p>${U.selTxt ? `<label class="pk"><input type="radio" name="qsrc" value="sel" checked><span>Highlighted text (${U.selTxt.length} chars)</span></label><label class="pk"><input type="radio" name="qsrc" value="all"><span>Whole note</span></label>` : ''}<label>Questions</label><select id="qn">${[5, 8, 10].map(x => `<option>${x}</option>`).join('')}</select>${qzTimerCtl()}<button type="button" class="btn blk" style="margin-top:12px" data-act="qgen">Generate</button><div id="qerr"></div>${list.length ? `<h3 class="rvt">Past quizzes</h3>${list.map(x => { const qr = (x.runs || []).filter(r => r.mode === 'quiz'), last = qr[qr.length - 1], best = qr.length ? Math.max(...qr.map(r => r.sc)) : 0, meta = (x.runs || []).length ? `${last ? `Last ${last.sc}/${x.items.length} · best ${best}/${x.items.length} · ` : ''}${x.runs.length} ${x.runs.length > 1 ? 'tries' : 'try'}` : 'Not taken yet';
+      return `<div class="qhist"><div class="qhm"><b>${day(x.ts)} · ${x.items.length} questions</b><small>${meta}</small><small>${esc(x.items[0]?.q || '')}</small></div><div class="qha"><button type="button" class="btn" data-act="qopen" data-id="${x.id}" data-m="quiz">Quiz</button><button type="button" class="btn dark" data-act="qopen" data-id="${x.id}" data-m="cards">Cards</button><button type="button" class="btn dark" data-act="qrev" data-id="${x.id}">Review</button><button type="button" class="round" data-act="qdel" data-id="${x.id}" aria-label="Delete this quiz">${ic('trash')}</button></div></div>`; }).join('')}` : ''}`;
+}
+function qzReviewScreen(c, q) {
+  const quiz = qzList(curN()).find(x => x.id == q.qid), runs = quiz?.runs || [], r = q.run >= 0 ? runs[q.run] : null, day = ts => short(iso(new Date(ts)));
+  c.innerHTML = `<div class="qbar"><button type="button" class="btn dark" data-act="qreset" style="height:32px">${ic('chevL')} Back</button><div class="qr"><button type="button" class="ib" data-act="qfull" title="${q.full ? 'Exit full screen' : 'Full screen'}" aria-label="${q.full ? 'Exit full screen' : 'Full screen'}">${ic(q.full ? 'x' : 'expand')}</button></div></div><label>Show</label><select id="qrun"><option value="-1" ${q.run < 0 ? 'selected' : ''}>Answer key</option>${runs.map((x, k) => `<option value="${k}" ${k === q.run ? 'selected' : ''}>${day(x.ts)} · ${x.mode === 'cards' ? 'Cards' : 'Quiz'} · ${x.sc}/${x.n}</option>`).reverse().join('')}</select><h3 class="rvt">Answers & explanations</h3>${qzReviewHtml(q.items, r?.picks, r ? r.known : null, r ? r.mode : 'quiz')}<div class="g2" style="margin-top:12px"><button type="button" class="btn" data-act="qopen" data-id="${q.qid}" data-m="quiz">Take quiz again</button><button type="button" class="btn dark" data-act="qopen" data-id="${q.qid}" data-m="cards">Flashcards</button></div>`;
+}
 function qzDraw() {
   const c = $('#qz'); if (!c) return; const n = curN(), q = U.qz;
-  if (!q) { c.innerHTML = `<b>${ic('brain')} Quiz & flashcards</b><p class="muted" style="margin:6px 0">AI writes questions from this note${U.selTxt ? ' or the text you highlighted' : ''}.</p>${U.selTxt ? `<label class="pk"><input type="radio" name="qsrc" value="sel" checked><span>Highlighted text (${U.selTxt.length} chars)</span></label><label class="pk"><input type="radio" name="qsrc" value="all"><span>Whole note</span></label>` : ''}<label>Questions</label><select id="qn">${[5, 8, 10].map(x => `<option>${x}</option>`).join('')}</select><button type="button" class="btn blk" style="margin-top:12px" data-act="qgen">Generate</button>${n.quiz ? '<button type="button" class="btn dark blk" style="margin-top:8px" data-act="qload">Open last quiz</button>' : ''}<div id="qerr"></div>`; return; }
-  const it = q.items[q.i], tabs = `<div class="seg sm"><button data-act="qmode" data-m="quiz" class="${q.mode === 'quiz' ? 'on' : ''}">Quiz</button><button data-act="qmode" data-m="cards" class="${q.mode === 'cards' ? 'on' : ''}">Flashcards</button></div>`;
-  if (q.done) { c.innerHTML = `${tabs}<div class="empty"><h2 style="margin:0">${q.sc} / ${q.items.length}</h2><p>${q.sc === q.items.length ? 'Perfect score!' : q.sc >= q.items.length / 2 ? 'Nice work, review the misses and try again.' : 'Keep going, repetition builds memory.'}</p><button type="button" class="btn" data-act="qretry">Try again</button> <button type="button" class="btn dark" data-act="qreset">New quiz</button></div>`; return; }
-  const prog = `<small>${q.i + 1} / ${q.items.length}</small><div class="bar"><i style="width:${(q.i + 1) / q.items.length * 100}%"></i></div>`;
-  if (q.mode === 'cards') { c.innerHTML = `${tabs}${prog}<button type="button" class="fcard ${q.flip ? 'flip' : ''}" data-act="qflip"><small>${q.flip ? 'Answer' : 'Question (tap to flip)'}</small><b>${esc(q.flip ? it.options[it.answer] : it.q)}</b>${q.flip && it.why ? `<span class="muted">${esc(it.why)}</span>` : ''}</button><div class="g2"><button type="button" class="btn dark" data-act="qnav" data-n="-1" ${q.i ? '' : 'disabled'}>Back</button><button type="button" class="btn" data-act="qnav" data-n="1">${q.i === q.items.length - 1 ? 'Finish' : 'Next'}</button></div>`; return; }
-  c.innerHTML = `${tabs}${prog}<h3 style="margin:12px 0 8px">${esc(it.q)}</h3>${it.options.map((o, i) => `<button type="button" class="qo ${q.pick == null ? '' : i === it.answer ? 'ok' : i === q.pick ? 'no' : ''}" data-act="qans" data-i="${i}" ${q.pick == null ? '' : 'disabled'}>${esc(o)}</button>`).join('')}${q.pick != null ? `<p class="muted" style="margin:8px 0">${esc(it.why || '')}</p><button type="button" class="btn blk" data-act="qnav" data-n="1">${q.i === q.items.length - 1 ? 'See score' : 'Next'}</button>` : ''}`;
+  c.classList.toggle('qfull', !!q?.full);
+  if (!q) return qzHome(c, n);
+  if (q.review) return qzReviewScreen(c, q);
+  const tmOn = q.tm.k !== '0' && !q.done, tot = qzTotal(q.tm), left = q.left ?? tot, fl = q.full ? 'Exit full screen' : 'Full screen';
+  const top = `<div class="qbar"><div class="seg sm"><button data-act="qmode" data-m="quiz" class="${q.mode === 'quiz' ? 'on' : ''}">Quiz</button><button data-act="qmode" data-m="cards" class="${q.mode === 'cards' ? 'on' : ''}">Flashcards</button></div><div class="qr">${tmOn ? `<span class="qchip ${left <= 5 ? 'low' : ''}">${ic('clock')}<b id="qtm">${mmss(left)}</b></span>` : ''}<button type="button" class="ib" data-act="qfull" title="${fl}" aria-label="${fl}">${ic(q.full ? 'x' : 'expand')}</button></div></div>${tmOn ? `<div class="bar qtbar"><i id="qtb" style="width:${left / tot * 100}%"></i></div>` : ''}`;
+  if (q.done) {
+    const N = q.items.length, got = q.mode === 'quiz' ? q.sc : q.known.filter(Boolean).length, miss = N - got;
+    const msg = q.mode === 'cards' ? 'cards you knew' : got === N ? 'Perfect score!' : got >= N / 2 ? 'Nice work. Check the misses below, then try again.' : 'Keep going, repetition builds memory.';
+    c.innerHTML = `${top}<div class="empty"><h2 style="margin:0">${got} / ${N}</h2><p>${q.timeUp ? "Time's up. " : ''}${msg}</p><div class="btns" style="flex-wrap:wrap">${miss ? `<button type="button" class="btn" data-act="qmiss">Retry ${miss} missed</button>` : ''}<button type="button" class="btn ${miss ? 'dark' : ''}" data-act="qretry">Try again</button><button type="button" class="btn dark" data-act="qreset">Back to list</button></div></div><h3 class="rvt">Answers & explanations</h3>${qzReviewHtml(q.items, q.mode === 'quiz' ? q.picks : null, q.mode === 'cards' ? q.items.map((_, k) => !!q.known[k]) : null, q.mode)}`;
+    return;
+  }
+  const it = q.items[q.i], prog = `<small>${q.i + 1} / ${q.items.length}</small><div class="bar"><i style="width:${(q.i + 1) / q.items.length * 100}%"></i></div>`;
+  if (q.mode === 'cards') {
+    c.innerHTML = `${top}${prog}<button type="button" class="fcard ${q.flip ? 'flip' : ''}" data-act="qflip"><small>${q.flip ? 'Answer' : 'Question (tap to flip)'}</small><b>${esc(q.flip ? it.options[it.answer] : it.q)}</b>${q.flip && it.why ? `<span class="muted">${esc(it.why)}</span>` : ''}</button>${q.flip ? '<div class="g2"><button type="button" class="btn pink" data-act="qknow" data-v="0">Review again</button><button type="button" class="btn" data-act="qknow" data-v="1">Got it</button></div>' : `<div class="g2"><button type="button" class="btn dark" data-act="qnav" data-n="-1" ${q.i ? '' : 'disabled'}>Back</button><button type="button" class="btn" data-act="qflip">Show answer</button></div>`}`;
+    return;
+  }
+  const ok = q.pick === it.answer;
+  c.innerHTML = `${top}${prog}<h3 class="qq">${esc(it.q)}</h3>${it.options.map((o, i) => `<button type="button" class="qo ${q.pick == null ? '' : i === it.answer ? 'ok' : i === q.pick ? 'no' : ''}" data-act="qans" data-i="${i}" ${q.pick == null ? '' : 'disabled'}>${esc(o)}</button>`).join('')}${q.pick != null ? `<div class="qwhy ${ok ? 'ok' : 'no'}"><b>${q.pick === -1 ? "Time's up" : ok ? 'Correct' : 'Not quite'}</b>${it.why ? `<p>${esc(it.why)}</p>` : ''}</div><button type="button" class="btn blk" data-act="qnav" data-n="1">${q.i === q.items.length - 1 ? 'See results' : 'Next'}</button>` : ''}`;
 }
 Object.assign(A, {
   qgen: async () => {
     const n = curN(), src = document.querySelector('input[name=qsrc]:checked')?.value === 'sel' ? U.selTxt : (ed().innerText || n.body || '');
     if (!src || src.trim().length < 30) return toast('Write a bit more in the note first');
     const b = $('[data-act=qgen]'); b.textContent = 'Generating…'; b.disabled = true;
-    try { const r = await gem(`Create ${$('#qn').value} multiple-choice study questions from the notes below. Return JSON {"items":[{"q":string,"options":[exactly 4 strings],"answer":index 0-3 of the correct option,"why":one-sentence explanation}]}. Use the same language as the notes.\n\nNOTES:\n${src.slice(0, 12000)}`);
+    try { const r = await gem(`Create ${$('#qn').value} multiple-choice study questions from the notes below. Return JSON {"items":[{"q":string,"options":[exactly 4 strings],"answer":index 0-3 of the correct option,"why":one-sentence explanation of why that answer is right}]}. Use the same language as the notes.\n\nNOTES:\n${src.slice(0, 12000)}`);
       const items = (r.items || []).filter(x => x.q && Array.isArray(x.options) && x.options[x.answer] != null); if (!items.length) throw Error('No questions came back, try again');
-      n.quiz = items; save(); U.qz = {items, i:0, sc:0, mode:'quiz', pick:null}; qzDraw(); }
-    catch (e) { $('#qerr').innerHTML = `<div class="card hl" style="margin-top:10px">${e.message === 'nokey' ? 'Add an AI key to use AI.' : esc(e.message)} <button type="button" class="btn dark" data-act="aiset" style="margin-top:8px">AI settings</button></div>`; b.textContent = 'Generate'; b.disabled = false; }
+      const quiz = {id:nid(), ts:Date.now(), items, runs:[]}; qzList(n); n.quizzes = [quiz, ...(n.quizzes || [])].slice(0, 10); save(); qzStart(quiz); }
+    catch (e) { $('#qerr').innerHTML = `<div class="card hl" style="margin-top:10px">${e.message === 'nokey' ? 'AI is not available right now.' : esc(e.message)} <button type="button" class="btn dark" data-act="aiset" style="margin-top:8px">Use my own AI key</button></div>`; b.textContent = 'Generate'; b.disabled = false; }
   },
-  qload: () => { U.qz = {items:curN().quiz, i:0, sc:0, mode:'quiz', pick:null}; qzDraw(); },
-  qmode: d => { U.qz.mode = d.m; U.qz.flip = false; qzDraw(); },
-  qans: d => { const q = U.qz; q.pick = +d.i; if (q.pick === q.items[q.i].answer) q.sc++; qzDraw(); },
-  qflip: () => { U.qz.flip = !U.qz.flip; qzDraw(); },
-  qnav: d => { const q = U.qz, n = q.i + +d.n; q.pick = null; q.flip = false; if (n >= q.items.length) q.done = true; else q.i = Math.max(0, n); qzDraw(); },
-  qretry: () => { const q = U.qz; Object.assign(q, {i:0, sc:0, pick:null, done:false, flip:false}); qzDraw(); },
-  qreset: () => { U.qz = null; qzDraw(); }
+  qopen: d => { const quiz = qzList(curN()).find(x => x.id == d.id); if (quiz) qzStart(quiz, {mode:d.m}); },
+  qrev: d => { const quiz = qzList(curN()).find(x => x.id == d.id); if (!quiz) return; U.qz = {review:true, qid:quiz.id, items:quiz.items, mode:'quiz', run:(quiz.runs || []).length - 1, full:!!U.qz?.full}; qzDraw(); },
+  qdel: d => { const n = curN(), list = qzList(n), k = list.findIndex(x => x.id == d.id); if (k < 0) return; const [gone] = list.splice(k, 1); save(); qzDraw(); toast('Quiz deleted', () => { n.quizzes.splice(k, 0, gone); save(); qzDraw(); }); },
+  qmode: d => { const q = U.qz; if (q.mode === d.m) return; qzStart({id:q.qid, items:q.items}, {mode:d.m, tm:q.tm, items:q.items, sub:q.sub}); },
+  qans: d => { const q = U.qz; if (q.pick != null) return; if (q.tm.k === 'q') clearInterval(U.qzI); q.pick = +d.i; q.picks[q.i] = q.pick; if (q.pick === q.items[q.i].answer) q.sc++; qzDraw(); },
+  qflip: () => { const q = U.qz; q.flip = !q.flip; if (q.flip && q.tm.k === 'q') clearInterval(U.qzI); qzDraw(); },
+  qknow: d => { U.qz.known[U.qz.i] = d.v === '1'; A.qnav({n:1}); },
+  qnav: d => { const q = U.qz, k = q.i + +d.n; q.pick = null; q.flip = false; if (k >= q.items.length) return qzFinish(false); q.i = Math.max(0, k); if (q.tm.k === 'q') qzTimer(); qzDraw(); },
+  qretry: () => { const q = U.qz; qzStart({id:q.qid, items:q.items}, {mode:q.mode, tm:q.tm, items:q.items, sub:q.sub}); },
+  qmiss: () => { const q = U.qz, items = q.items.filter((it, k) => q.mode === 'quiz' ? q.picks[k] !== it.answer : !q.known[k]); if (items.length) qzStart({id:q.qid, items}, {mode:q.mode, tm:q.tm, items, sub:true}); },
+  qfull: () => qzFull(!U.qz?.full),
+  qreset: () => { clearInterval(U.qzI); if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); U.qz = null; qzDraw(); }
 });
 
 /* ---- review ---- */
@@ -1005,7 +1107,7 @@ views.review = () => {
 
 
 /* ===== v8 ===== */
-Object.assign(IC, {expand:'<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>', move:'<path d="m5 9-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20"/>', minus:'<path d="M5 12h14"/>'});
+Object.assign(IC, {nfc:'<path d="M6 8.5a5 5 0 0 1 0 7M10 6a9 9 0 0 1 0 12M14 3.5a13 13 0 0 1 0 17"/>', expand:'<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>', move:'<path d="m5 9-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20"/>', minus:'<path d="M5 12h14"/>'});
 /* AI: provider fallback + retry */
 const AIMODELS = [
   ['gemini-3.8-flash', 'Gemini 3.8 Flash (default, general-purpose)'],

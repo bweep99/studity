@@ -389,3 +389,33 @@ svg.i{width:1.15em;height:1.15em;fill:none;stroke:currentColor;stroke-width:1.8;
 .nt.cvm .ntdock{position:fixed;left:50%;transform:translateX(-50%);bottom:max(10px,env(safe-area-inset-bottom));width:min(720px,calc(100% - 20px));margin:0;z-index:8}
 .nt.cvm .zc{top:50%;bottom:auto;right:12px;transform:translateY(-50%);flex-direction:column}
 .app:has(.nt.cvm) .toast{bottom:180px}
+
+/* ===== v10: quiz + flashcards (timer, full screen, history, review) ===== */
+.qbar{display:flex;align-items:center;justify-content:space-between;gap:8px}.qbar .seg{flex:1;margin:0}.qr{display:flex;align-items:center;gap:4px;flex:none}
+.qchip{display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 10px;border-radius:99px;background:var(--bg);border:1px solid var(--line);font-size:12px;font-variant-numeric:tabular-nums}
+.qchip b{font-weight:800}.qchip svg.i{width:14px;height:14px}.qchip.low{border-color:var(--berry);color:var(--pink)}
+.qtbar{margin:8px 0 2px}.qtbar i{transition:width .3s linear}
+.qq{margin:12px 0 8px;font-size:16px;line-height:1.35}
+.qwhy{margin:10px 0;padding:10px 12px;border-radius:12px;background:var(--bg);border:1px solid var(--line)}.qwhy.ok{border-color:var(--accent)}.qwhy.no{border-color:var(--berry)}
+.qwhy b{font-size:12px}.qwhy p{margin-top:3px;font-size:12px;color:var(--muted)}
+.qhist{display:grid;gap:8px;padding:10px 12px;margin:6px 0;border-radius:12px;background:var(--bg);border:1px solid var(--line)}
+.qhm{display:grid;gap:2px;min-width:0}.qhm small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qha{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.qha .btn{flex:0 0 auto;height:30px;padding:0 12px}.qha .round{margin-left:auto}
+.rvt{font-size:14px;font-weight:700;margin:16px 0 6px}
+.rvq{display:grid;gap:4px;padding:10px 12px;margin:8px 0;border-radius:12px;background:var(--bg);border:1px solid var(--line);border-left:4px solid var(--line);font-size:12.5px;line-height:1.4}
+.rvq.ok{border-left-color:var(--accent)}.rvq.no{border-left-color:var(--berry)}
+.rvh{display:flex;gap:8px;align-items:flex-start}
+.rvb{flex:none;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:800;background:var(--line);color:var(--text)}
+.rvq.ok .rvb{background:var(--accent);color:var(--on-accent)}.rvq.no .rvb{background:var(--berry);color:#fff}
+.rva.good{color:var(--accent);font-weight:600}.rvw{color:var(--muted)}
+/* full screen: covers the whole window; Esc or the x button leaves it */
+#qz.qfull{position:fixed;inset:0;z-index:60;margin:0;border:0;border-radius:0;overflow:auto;background:var(--bg);display:block;
+  padding:max(16px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(28px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left))}
+#qz.qfull>*{max-width:780px;margin-left:auto;margin-right:auto}
+#qz.qfull .qq{font-size:clamp(20px,3.6vw,30px);margin:22px auto 14px}
+#qz.qfull .qo{font-size:clamp(15px,2.4vw,19px);padding:16px 18px}
+#qz.qfull .fcard{min-height:min(52vh,460px);font-size:clamp(20px,4vw,32px)}
+#qz.qfull .qwhy p,#qz.qfull .rvq{font-size:14px}
+#qz.qfull .btn{height:44px;font-size:14px}
+#qz.qfull>small{display:block;margin-top:14px}
+.qtbar{height:3px;margin:8px 0 0}.qtbar i{background:var(--pink)}
